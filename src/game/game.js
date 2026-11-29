@@ -30,6 +30,7 @@ export class Game {
     this.mode = 'title'; this.level = null; this.run = null; this.attackTokens = new Set(); this.showReticle = true; this.godMode = false;
     this.heroLightCol = new THREE.Color(1.0, 0.78, 0.6); this.dustCol = [0.3, 0.28, 0.26]; this.camLead = new THREE.Vector3(); this.arenaCenter = new THREE.Vector3();
     this.ui = null; // set by main
+    this.events.on('perfectVent', () => { if (this.run?.mods.backdraft) { const p = this.player.pos; this.explode(p.x, p.z, 3.2, 40, 'player', [3, 1.2, 0.3]); for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 3.5) e.applyStatus('burn'); } });
     this.applySettings();
     // persistent scene lighting
     this.hemi = new THREE.HemisphereLight(0x2a3a5c, 0x0a0c12, 0.9); this.scene.add(this.hemi);
@@ -61,14 +62,14 @@ export class Game {
   // ---------------------------------------------------------------- level management
   clearLevel() {
     if (this.level) { for (const o of this.level.props) this.scene.remove(o); this.scene.remove(this.level.world.group); this.level.world.dispose(); for (const [, bs] of this.level.barriers) for (const b of bs) this.scene.remove(b.mesh); }
-    for (const e of this.enemies) e.remove(); this.enemies = []; this.attackTokens.clear();
+    for (const e of this.enemies) e.remove(); this.enemies = []; this.attackTokens.clear(); this.rangedTokens?.clear();
     for (const p of this.pickups) this.scene.remove(p.mesh); this.pickups = []; for (const m of this.mines) this.scene.remove(m.mesh); this.mines = [];
     for (const l of this.lobs) this.scene.remove(l.mesh); this.lobs = []; this.fires = []; for (const s of this.slashes) this.scene.remove(s.mesh); this.slashes = []; for (const b of this.beams) this.scene.remove(b.mesh); this.beams = [];
     if (this.proj) { this.proj.clear(); } if (this.tele) this.tele.clear(); if (this.fx) this.fx.clear();
     this.lights.clearStatics(); this.texts = [];
   }
   setLevel(lv) {
-    this.clearLevel(); this.level = lv; this.world = lv.world; this.pal = lv.pal; this.scene.add(lv.world.group);
+    this.clearLevel(); this.levelGen = (this.levelGen || 0) + 1; this.sched = []; this.level = lv; this.world = lv.world; this.pal = lv.pal; this.scene.add(lv.world.group);
     if (!this.fx) { this.fx = new FX(this.scene, this.world); this.proj = new Projectiles(this); this.tele = new Telegraphs(this.scene); } else this.fx.world = this.world;
     if (!this.player) this.player = new Player(this);
     const p = lv.pal; this.hemi.color.set(p.ambient); this.hemi.groundColor.set(p.ambientGround); this.hemi.intensity = p.ambientI; this.sun.color.set(p.sun); this.sun.intensity = p.sunI;
@@ -88,7 +89,7 @@ export class Game {
   resetPlayer() {
     const pl = this.player, s = this.save; pl.dead = false; pl.state = 'move'; pl.model.root.rotation.x = 0; pl.model.root.position.y = 0; this.godMode = false;
     pl.maxHp = TUNING.maxHp + s.reactor * 15 + s.armorTier * 10; pl.hp = pl.maxHp; pl.ash = 0; pl.heat = 0; pl.overheated = 0; pl.invuln = 0;
-    TUNING.dashCharges = 2 + (s.reactor >= 2 ? 1 : 0);
+    TUNING.dashCharges = 2 + (s.reactor >= 2 ? 1 : 0); TUNING.speed = 6.2; TUNING.specialCost = 100;
     pl.dashCharges = TUNING.dashCharges; pl.model.setArmor(s.armorTier);
     const items = s.loadout.map((id) => s.weapons.find((w) => w.id === id)).filter(Boolean); if (!items.length) items.push(s.weapons[0]);
     pl.slot = 0; pl.equip([items[0], items[1] || null], null);
@@ -121,7 +122,7 @@ export class Game {
     for (const [i, rs] of run.rooms.entries()) {
       if (!rs.active) continue; const r = d.rooms[i];
       const alive = this.enemies.filter((e) => !e.dead).length;
-      if (alive === 0 && this.pendingSpawns === 0) {
+      if (alive === 0 && !(rs.pending > 0)) {
         if (rs.wave < rs.waves.length - 1) { rs.wave++; this.spawnWave(r, rs.waves[rs.wave], 0.9); }
         else { rs.active = false; rs.cleared = true; this.unlockRoom(r); this.onRoomCleared(r); }
       }
@@ -135,7 +136,7 @@ export class Game {
     } else if (r.type === 'boss') {
       rs.active = true; this.lockRoom(r); this.arenaCenter.set(r.cx, 0, r.cz); const P = PLANETS[this.run.planet];
       audio.startMusic('boss'); setTimeout(() => this.audio.play('bossRoar'), 600);
-      const b = new Boss(this, P.boss, r.cx, r.cz - 3, { diff: 1 + this.run.tier * 0.3, pal: this.pal }); this.enemies.push(b); this.boss = b; rs.waves = []; rs.wave = 0; this.pendingSpawns = 0;
+      const b = new Boss(this, P.boss, r.cx, r.cz - 3, { diff: 1 + this.run.tier * 0.3, pal: this.pal }); this.enemies.push(b); this.boss = b; rs.waves = []; rs.wave = 0; rs.pending = 0;
       this.ui.bossIntro(b.def.name, P.bossTitle); this.events.emit('bossStart', P.boss);
     } else if (r.type === 'secret') this.ui.toast('Hidden vault discovered', '#b48cff');
     else if (r.type === 'rest') this.ui.toast('A quiet place. The Ash Core hums.', '#7cf2a0');
@@ -144,10 +145,10 @@ export class Game {
   unlockRoom(r) { const bs = this.level.barriers.get(r.id) || []; for (const b of bs) { this.world.locked.delete(this.world.idx(b.x, b.z)); b.mesh.visible = false; this.fx.sparks(b.x + 0.5, 0.8, b.z + 0.5, 4, [1, 0.3, 0.3], 3); } this.audio.play('door'); }
   pushOut(r) { const pl = this.player; if (this.world.circleBlocked(pl.pos.x, pl.pos.z, pl.radius)) { pl.pos.x = clamp(pl.pos.x, r.x + 2, r.x + r.w - 2); pl.pos.z = clamp(pl.pos.z, r.z + 2, r.z + r.h - 2); } }
   spawnWave(r, wave, delay) {
-    const pts = spawnPoints(this.run.d, r, wave.length + 4, this.run.rng, this.player.pos); this.pendingSpawns = wave.length;
+    const rs = this.run.rooms[r.id]; const pts = spawnPoints(this.run.d, r, wave.length + 4, this.run.rng, this.player.pos); rs.pending = (rs.pending || 0) + wave.length;
     wave.forEach((w, i) => { const [x, z] = pts[i % pts.length]; this.telegraph({ shape: 'circle', x, z, r: 0.7, dur: delay + i * 0.08, col: 0xff9a3c });
       for (let k = 0; k < 3; k++) this.fx.p({ x, y: 0.1, z, vy: 3 + k, life: delay, size: 2, c0: [3, 1, 0.4, 1], c1: [1, 0.2, 0, 0], drag: 1 });
-      setTimeout(() => { if (this.mode !== 'run') return; this.pendingSpawns--; this.spawnEnemy(w.type, x, z, { elite: w.elite }); this.fx.ring(x, z, [3, 1, 0.4], 1.4, 0.3); this.fx.sparks(x, 0.5, z, 10, [1, 0.4, 0.2], 5); this.audio.play('smallExplode'); }, (delay + i * 0.08) * 1000); });
+      this.after(delay + i * 0.08, () => { rs.pending--; this.spawnEnemy(w.type, x, z, { elite: w.elite }); this.fx.ring(x, z, [3, 1, 0.4], 1.4, 0.3); this.fx.sparks(x, 0.5, z, 10, [1, 0.4, 0.2], 5); this.audio.play('smallExplode'); }); });
   }
   spawnEnemy(type, x, z, opts = {}) { const e = new Enemy(this, type, x, z, { diff: 1 + (this.run ? this.run.tier * 0.35 + this.run.d.rooms[this.run.current].depth * 0.06 : 0), pal: this.pal, ...opts }); this.enemies.push(e); return e; }
   onRoomCleared(r) {
@@ -155,7 +156,7 @@ export class Game {
     this.events.emit('roomCleared', r);
     if (r.type === 'boss') return this.onBossDefeated(r);
     // reward: fragment choice (elite: rare weapon too)
-    const offers = offerFragments(this.run.rng, this.run.mods); if (offers.length) setTimeout(() => this.ui.openFragmentChoice(offers), 900);
+    const offers = offerFragments(this.run.rng, this.run.mods); if (offers.length) this.after(1.0, () => this.ui.openFragmentChoice(offers));
     if (r.type === 'elite') this.dropWeapon(r.cx, r.cz, 2 + this.run.tier);
   }
   onBossDefeated(r) {
@@ -178,10 +179,11 @@ export class Game {
     return { scrap: run.scrapGained, cores: run.coresGained, kills: run.kills, found: run.found.length, time: run.t, fragments: run.mods.fragments.length, ash: run.ash, rooms: run.rooms.filter((r) => r.cleared && r.visited).length };
   }
   // ---------------------------------------------------------------- combat helpers
+  after(sec, fn) { (this.sched ||= []).push({ t: sec, fn, gen: this.levelGen }); }
   damage(e, info) {
-    if (e.dead) return; let amt = info.amount * e.dmgMul(info);
+    if (e.dead || e.intangible) return; let amt = info.amount * e.dmgMul(info);
     const r = this.run?.mods;
-    if (r) { if (r.execute && e.hp < e.maxHp * 0.3) amt *= 1.5; if (r.corrodeBonus && e.status.corrode) amt *= 1 + r.corrodeBonus; if (r.faultLine && info.crit && e.status.corrode) amt *= 1.5; if (info.src === 'heavy') amt *= 1; }
+    if (r) { if (r.mark && info.src === 'heavy') e.markUntil = this.time + 4; if (e.markUntil > this.time) amt *= 1 + r.mark; if (r.execute && e.hp < e.maxHp * 0.3) amt *= 1.5; if (r.corrodeBonus && e.status.corrode) amt *= 1 + r.corrodeBonus; if (r.faultLine && info.crit && e.status.corrode) amt *= 1.5; if (info.src === 'heavy') amt *= 1; }
     if (amt <= 0) { if (!info.dot) { this.fx.sparks(info.x ?? e.pos.x, 1, info.z ?? e.pos.z, 3, [0.8, 0.8, 1], 3); this.audio.play('shieldHit'); } return; }
     e.hp -= amt; if (!info.dot) e.onHit(info);
     if (this.mode === 'lab') { (this.dpsLog ||= []).push([this.time, amt]); }
@@ -189,7 +191,7 @@ export class Game {
     if (!info.dot) {
       const big = info.src === 'heavy' || info.src === 'melee' || info.src === 'special';
       if (!info.quiet || Math.random() < 0.15) this.audio.play(info.crit ? 'crit' : e.blocked ? 'shieldHit' : 'hit');
-      const c = info.col || [1, 1, 1]; this.fx.sparks(info.x ?? e.pos.x, 0.7 + e.hover * 0.8, info.z ?? e.pos.z, big ? 10 : info.crit ? 7 : 3, [c[0] / 3, c[1] / 3, c[2] / 3], big ? 7 : 4);
+      const c = info.col || [1, 1, 1]; const L0 = Math.hypot(e.pos.x - (info.x ?? e.pos.x), e.pos.z - (info.z ?? e.pos.z)) || 1; const sx = e.pos.x + ((info.x ?? e.pos.x) - e.pos.x) / L0 * e.radius, sz = e.pos.z + ((info.z ?? e.pos.z) - e.pos.z) / L0 * e.radius; this.fx.sparks(sx, 0.7 + e.hover * 0.8, sz, big ? 6 : info.crit ? 4 : 2, [c[0] / 4, c[1] / 4, c[2] / 4], big ? 5 : 3, Math.atan2(sz - e.pos.z, sx - e.pos.x), 1.4);
       if (big) this.hitstop(info.src === 'heavy' ? 0.06 : 0.04); else if (info.crit) this.hitstop(0.02);
       this.addAsh(info.src === 'melee' ? 3 : 0.6 * (amt / 10));
     }
@@ -207,12 +209,12 @@ export class Game {
   popText(x, z, txt, col = '#fff', big = false) { this.texts.push({ x, y: 2.1, z, txt, col, t: 0, life: 1.1, fixed: true, big }); }
   explode(x, z, r, dmg, team, col = [3, 1, 0.3]) {
     this.fx.explosion(x, 0.5, z, r / 2, [col[0] / 3, col[1] / 3, col[2] / 3]); this.audio.play('explode'); this.shake(0.4); this.lights.push(x, 1, z, 0xff8a3a, 8, r * 3);
-    if (team === 'player') { for (const e of this.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - x, e.pos.z - z); if (d < r + e.radius) this.damage(e, { amount: dmg * (1 - d / (r + e.radius) * 0.5), knockX: (e.pos.x - x) / (d || 1) * 8, knockZ: (e.pos.z - z) / (d || 1) * 8, stagger: 0.5, src: 'explosion', col, x: e.pos.x, z: e.pos.z }); } }
+    if (team === 'player') { for (const e of this.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - x, e.pos.z - z); if (d < r + e.radius) this.damage(e, { ox: x, oz: z, amount: dmg * (1 - d / (r + e.radius) * 0.5), knockX: (e.pos.x - x) / (d || 1) * 8, knockZ: (e.pos.z - z) / (d || 1) * 8, stagger: 0.5, src: 'explosion', col, x: e.pos.x, z: e.pos.z }); } }
     else { const pl = this.player; if (Math.hypot(pl.pos.x - x, pl.pos.z - z) < r + pl.radius) pl.hurt(dmg, x, z, null); }
     // chain barrels
     if (this.level) for (const it of this.level.interact) if (it.kind === 'barrel' && !it.used && Math.hypot(it.x - x, it.z - z) < r + 0.5) this.detonateBarrel(it);
   }
-  detonateBarrel(it) { if (it.used) return; it.used = true; this.scene.remove(it.obj); this.world.set(Math.floor(it.x), Math.floor(it.z), 1); setTimeout(() => this.explode(it.x, it.z, 2.6, 45, 'player', [3, 1.2, 0.3]), 80); }
+  detonateBarrel(it) { if (it.used) return; it.used = true; this.scene.remove(it.obj); this.world.set(Math.floor(it.x), Math.floor(it.z), 1); this.after(0.08, () => this.explode(it.x, it.z, 2.6, 45, 'player', [3, 1.2, 0.3])); }
   hitstop(t) { this.hitstopT = Math.max(this.hitstopT, t); }
   slowmo(dur, scale) { this.slowT = Math.max(this.slowT, dur); this.slowScale = scale; }
   shake(a, dir) { this.trauma = Math.min(1, this.trauma + a * (this.save.settings.shake ?? 1)); if (dir !== undefined) this.shakeDir = dir; }
@@ -220,10 +222,13 @@ export class Game {
   addAsh(n) { const pl = this.player; const m = this.run?.mods?.ashMul || 1; const before = pl.ash; pl.ash = Math.min(TUNING.ashMax, pl.ash + n * m); if (before < TUNING.specialCost && pl.ash >= TUNING.specialCost) { this.audio.play('chargeReady'); this.popText(pl.pos.x, pl.pos.z, 'ASH PULSE READY', '#ff9a3c'); } }
   claimAttack(e) { // fairness: at most 2 melee attackers commit at once
     if (this.attackTokens.has(e)) return true; if (this.attackTokens.size >= 2) return false; this.attackTokens.add(e); return true; }
-  releaseAttack(e) { this.attackTokens.delete(e); }
+  releaseAttack(e) { this.attackTokens.delete(e); this.rangedTokens?.delete(e); }
+  claimRanged(e) { // at most 3 ranged attackers commit at once; must be on screen (no offscreen artillery)
+    const s = this.iso.toScreen(new THREE.Vector3(e.pos.x, 0.5, e.pos.z)); if (s.x < 10 || s.x > 630 || s.y < 16 || s.y > 350) return false;
+    this.rangedTokens ||= new Set(); if (this.rangedTokens.has(e)) return true; if (this.rangedTokens.size >= 3) return false; this.rangedTokens.add(e); return true; }
   nearestEnemy(x, z, max) { let b = null, bd = max; for (const e of this.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - x, e.pos.z - z); if (d < bd) { bd = d; b = e; } } return b; }
   enemyInCone(x, z, a, cone, max) { let b = null, bs = Infinity; for (const e of this.enemies) { if (e.dead) continue; const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz); if (d > max) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - a), Math.cos(Math.atan2(dz, dx) - a))); if (da < cone && da * d < bs && this.world.los(x, z, e.pos.x, e.pos.z)) { bs = da * d; b = e; } } return b; }
-  chainShock(src) { const n = this.run?.mods?.chain || 1; const hit = [src]; let cur = src; for (let k = 0; k < n; k++) { let best = null, bd = 4; for (const e of this.enemies) { if (e.dead || hit.includes(e)) continue; const d = Math.hypot(e.pos.x - cur.pos.x, e.pos.z - cur.pos.z); if (d < bd) { bd = d; best = e; } } if (!best) break; hit.push(best); this.arcFx(cur.pos, best.pos); const tgt = best; setTimeout(() => !tgt.dead && this.damage(tgt, { amount: 8, src: 'shock', col: [1.5, 2.5, 4], x: tgt.pos.x, z: tgt.pos.z, quiet: true }), 60); cur = best; } }
+  chainShock(src) { const n = this.run?.mods?.chain || 1; const hit = [src]; let cur = src; for (let k = 0; k < n; k++) { let best = null, bd = 4; for (const e of this.enemies) { if (e.dead || hit.includes(e)) continue; const d = Math.hypot(e.pos.x - cur.pos.x, e.pos.z - cur.pos.z); if (d < bd) { bd = d; best = e; } } if (!best) break; hit.push(best); this.arcFx(cur.pos, best.pos); const tgt = best; this.after(0.06, () => !tgt.dead && this.damage(tgt, { amount: 8, src: 'shock', col: [1.5, 2.5, 4], x: tgt.pos.x, z: tgt.pos.z, quiet: true, dot: true })); cur = best; } }
   arcFx(a, b) { const n = 10; for (let i = 0; i <= n; i++) { const t = i / n; this.fx.p({ x: a.x + (b.x - a.x) * t + (Math.random() - 0.5) * 0.3, y: 1 + (Math.random() - 0.5) * 0.3, z: a.z + (b.z - a.z) * t + (Math.random() - 0.5) * 0.3, life: 0.12, size: 2, c0: [2, 3, 5, 1], c1: [0.5, 1, 2, 0] }); } }
   telegraph(o) { return this.tele.add(o); }
   clearTelegraphs() { this.tele.clear(); }
@@ -238,7 +243,7 @@ export class Game {
     const mat = glow(big ? 0xffb060 : 0xff8a3a, 2.4, { transparent: true, opacity: 0.85, additive: true, side: THREE.DoubleSide }); const m = new THREE.Mesh(geo, mat); m.position.set(x, 0.65, z); m.rotation.y = -ang; m.scale.z = side; m.layers.set(1); this.scene.add(m);
     this.slashes.push({ mesh: m, t: 0, life: 0.16, follow: this.player });
   }
-  spawnMine(x, z, vx, vz, dmg) { const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), glow(0xb48cff, 3)); m.position.set(x, 0.6, z); this.scene.add(m); this.mines.push({ x, z, vx, vz, dmg, t: 0, mesh: m, tick: 0 }); }
+  spawnMine(x, z, vx, vz, dmg) { while (this.mines.length >= 2) { const o = this.mines.shift(); this.scene.remove(o.mesh); } const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), glow(0xb48cff, 3)); m.position.set(x, 0.6, z); this.scene.add(m); this.mines.push({ x, z, vx, vz, dmg, t: 0, mesh: m, tick: 0 }); }
   beamFx(x, y, z, a, len, col, cont = false) {
     const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.14), glow(new THREE.Color(col[0] / 3, col[1] / 3, col[2] / 3), 3.2, { transparent: true, opacity: 1, additive: true })); m.position.set(x + Math.cos(a) * len / 2, y, z + Math.sin(a) * len / 2); m.rotation.y = -a; m.layers.set(1); this.scene.add(m);
     this.beams.push({ mesh: m, t: 0, life: cont ? 0.04 : 0.25 }); if (!cont) { this.shake(0.3); for (let t = 0; t < len; t += 0.4) this.fx.p({ x: x + Math.cos(a) * t, y, z: z + Math.sin(a) * t, vy: Math.random(), life: 0.4, size: 2, c0: [col[0], col[1], col[2], 1], c1: [col[0] * 0.2, 0, col[2] * 0.2, 0] }); }
@@ -263,7 +268,7 @@ export class Game {
     this.releaseAttack(e); const lm = this.run?.mods?.lootMul || 1;
     if (this.run) { this.run.kills++; const d = e.def; this.dropAsh(e.pos.x, e.pos.z, Math.round(d.ash * lm)); this.dropScrap(e.pos.x, e.pos.z, Math.round(d.scrap * lm)); if (Math.random() < 0.09 || e.elite) this.addPickup('health', e.pos.x, e.pos.z, e.elite ? 25 : 12);
       if (this.run.mods.pyre && e.status.burn) this.explode(e.pos.x, e.pos.z, 2, 25, 'player'); }
-    if (!e.boss) this.hitstop(e.elite ? 0.12 : 0.045); else { this.slowmo(2, 0.2); this.hitstop(0.3); this.flash(0.6, '#ffffff'); this.shake(1); for (let i = 0; i < 6; i++) setTimeout(() => this.fx.explosion(e.pos.x + (Math.random() - 0.5) * 3, 1, e.pos.z + (Math.random() - 0.5) * 3, 1.5), i * 180); }
+    if (!e.boss) this.hitstop(e.elite ? 0.12 : 0.045); else { this.slowmo(2, 0.2); this.hitstop(0.3); this.flash(0.6, '#ffffff'); this.shake(1); for (let i = 0; i < 6; i++) this.after(i * 0.18, () => this.fx.explosion(e.pos.x + (Math.random() - 0.5) * 3, 1, e.pos.z + (Math.random() - 0.5) * 3, 1.5)); }
     this.events.emit('enemyKilled', e);
   }
   flowDir(x, z) { // follow BFS distance field toward player
@@ -293,7 +298,8 @@ export class Game {
   }
   simulate(dt, input) {
     this.time += dt; const pl = this.player;
-    if (this.mode === 'run' && !pl.dead) { this.updateRun(dt); if (input.consume('flask') && this.run.flasks > 0 && pl.hp < pl.maxHp) { this.run.flasks--; pl.heal(pl.maxHp); this.fx.ring(pl.pos.x, pl.pos.z, [0.5, 2.5, 1], 2, 0.4); } }
+    if (this.sched && this.sched.length) { const due = []; this.sched = this.sched.filter((j) => { if (j.gen !== this.levelGen) return false; j.t -= dt; if (j.t <= 0) { due.push(j); return false; } return true; }); for (const j of due) j.fn(); }
+    if (this.mode === 'run' && !pl.dead) { this.updateRun(dt); if (input.consume('flask') && this.run.flasks > 0 && pl.hp < pl.maxHp && pl.state === 'move') { this.run.flasks--; pl.state = 'drink'; pl.stateT = 0; this.audio.play('heal'); } }
     this.flowT = (this.flowT || 0) - dt; if (this.flowT <= 0) { this.computeFlow(); this.flowT = 0.25; }
     pl.update(dt, this.ui.inputCaptured() ? this.ui.nullInput : input, this.mode === 'run');
     for (const e of this.enemies) e.update(dt);
@@ -322,6 +328,7 @@ export class Game {
       if (f.tick <= 0) { f.tick = 0.4; if (f.friendly) { for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - f.x, e.pos.z - f.z) < 0.9) e.applyStatus('burn'); } else if (Math.hypot(pl.pos.x - f.x, pl.pos.z - f.z) < 0.8) pl.hurt(8, f.x, f.z, null, true); }
       if (f.t > f.life) this.fires.splice(i, 1); }
     if (this.run?.mods.emberStep && pl.dashing && Math.random() < 0.5) this.fires.push({ x: pl.pos.x, z: pl.pos.z, life: 2, t: 0, tick: 0, friendly: true });
+    if (this.run?.mods.relayDash && pl.dashing && !pl.relayUsed) for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < e.radius + 0.5) { pl.relayUsed = true; pl.dashCharges = Math.min(TUNING.dashCharges, pl.dashCharges + 1); this.popText(pl.pos.x, pl.pos.z, 'RELAY', '#5ce6ff'); break; }
     if (this.run?.mods.staticDash && pl.dashing) for (const e of this.enemies) if (!e.dead && !e.status.shock && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < 1.4) e.applyStatus('shock');
     for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x, 0.65, s.follow.pos.z); s.mesh.material.opacity = 0.9 * (1 - u); s.mesh.scale.x = s.mesh.scale.y = 0.85 + u * 0.3; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); this.slashes.splice(i, 1); } }
     for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.geometry.dispose(); this.beams.splice(i, 1); } }
@@ -353,7 +360,7 @@ export class Game {
     if (p.kind === 'ash') { if (this.run) this.run.ash += 1; this.addAsh(1.2); this.audio.play('pickup'); }
     else if (p.kind === 'scrap') { if (this.run) this.run.scrapGained += p.value; this.audio.play('coin'); }
     else if (p.kind === 'health') pl.heal(p.value);
-    else if (p.kind === 'weapon') { this.run.found.push(p.item); this.ui.showLoot(p.item); this.audio.play('uiConfirm'); }
+    else if (p.kind === 'weapon') { this.run.found.push(p.item); pl.loadout[pl.slot] = p.item; pl.refreshWeapon(); this.ui.showLoot(p.item); this.audio.play('uiConfirm'); }
   }
   updateCamera(rdt, paused) {
     const pl = this.player; if (!pl) { this.iso.update(); return; }

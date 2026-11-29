@@ -119,8 +119,8 @@ export class Pipeline {
         float mist = (sin(wp.x*0.35 + uTime*0.25) * sin(wp.z*0.3 - uTime*0.18) * 0.5 + 0.5) * (1. - smoothstep(0.0, 1.6, wp.y));
         col = mix(col, uMist, mist * uMistAmt * (1. - vf));
         // --- bloom ---
-        vec3 bl = texture2D(tBloom1, uv).rgb * 0.8 + texture2D(tBloom2, uv).rgb * 0.45; // sampled on the low-res grid; tight halos
-        bl = max(floor(bl * uBloom * 28. + 0.5 + bayer(tp) * 0.6) / 28., 0.); bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
+        vec3 bl = texture2D(tBloom1, uv).rgb * 0.75 + texture2D(tBloom2, uv).rgb * 0.22; // sampled on the low-res grid; tight halos
+        float bM = max(bl.r, max(bl.g, bl.b)) * uBloom; float bQ = max(floor(bM * 28. + 0.5 + bayer(tp) * 0.5) / 28., 0.); bl = bM > 0.001 ? bl * uBloom / bM * bQ : vec3(0.); // luminance-only steps keep the light's hue bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
         col += bl;
         col *= uExposure;
         col = aces(col);
@@ -136,7 +136,7 @@ export class Pipeline {
         col = pow(max(col, 0.), vec3(1./2.2));
         col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
-        float dAmt = uDither * (isChar > 0.5 ? 0. : 0.6) * mix(0.35, 1., smoothstep(0.2, 0.6, n.y));
+        float dAmt = uDither * (isChar > 0.5 ? 0. : 0.6) * mix(0.12, 1., smoothstep(0.2, 0.6, n.y));
         float lum0 = max(dot(col, vec3(0.299,0.587,0.114)), 0.02); col += col / lum0 * bayer(tp) * dAmt / 40. * 0.6; // luminance-only dither keeps hue
         col = floor(col * 40. + 0.5) / 40.;
         gl_FragColor = vec4(col, 1.);

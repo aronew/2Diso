@@ -44,7 +44,7 @@ export class FX {
   sparks(x, y, z, n, col, speed = 6, dir = null, spread = Math.PI) {
     for (let i = 0; i < n; i++) {
       const a = dir !== null ? dir + (Math.random() - 0.5) * spread : Math.random() * Math.PI * 2, s = speed * (0.4 + Math.random() * 0.8);
-      this.p({ x, y, z, vx: Math.cos(a) * s, vy: Math.random() * speed * 0.7, vz: Math.sin(a) * s, grav: 18, drag: 1.5, life: 0.25 + Math.random() * 0.35, size: Math.random() < 0.3 ? 2 : 1, c0: [col[0] * 3.5, col[1] * 3.5, col[2] * 3.5, 1], c1: [col[0], col[1] * 0.4, col[2] * 0.2, 0], bounce: true });
+      this.p({ x, y, z, vx: Math.cos(a) * s, vy: Math.random() * speed * 0.7, vz: Math.sin(a) * s, grav: 18, drag: 1.5, life: 0.18 + Math.random() * 0.25, size: Math.random() < 0.2 ? 2 : 1, c0: [col[0] * 2.4, col[1] * 2.4, col[2] * 2.4, 1], c1: [col[0], col[1] * 0.4, col[2] * 0.2, 0], bounce: true });
     }
   }
   smoke(x, y, z, n, col = [0.08, 0.09, 0.12], size = 5, life = 0.9, rise = 1.2) {

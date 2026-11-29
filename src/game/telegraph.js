@@ -33,7 +33,7 @@ export class Telegraphs {
   }
   update(dt, time) {
     for (let i = this.list.length - 1; i >= 0; i--) {
-      const t = this.list[i]; t.t += dt; const u = Math.min(1, t.t / t.dur);
+      const t = this.list[i]; t.t += dt * (t.owner && t.owner.timeScale !== undefined && !t.owner.dead ? t.owner.timeScale : 1); const u = Math.min(1, t.t / t.dur);
       t.mat.uniforms.uProg.value = t.shape === 'line' ? u : u; t.mat.uniforms.uTime.value = time;
       if (t.follow && t.follow.dead) t.dead = true;
       this.place(t);

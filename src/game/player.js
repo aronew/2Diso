@@ -4,6 +4,7 @@ import { WEAPONS, weaponStats } from './weapons.js';
 import { glow } from '../render/materials.js';
 import { markCharacter } from '../render/pipeline.js';
 // Player controller. Timings (seconds) are explicit so cancel windows are designed, not emergent.
+export const OVERHEAT = 1.8;
 export const TUNING = {
   speed: 6.2, accel: 60, decel: 46, // fast start, crisp stop (~0.13s to halt)
   dashSpeed: 19, dashTime: 0.16, dashIFrames: 0.2, dashCharges: 2, dashRecharge: 0.85, dashEndLag: 0.05,
@@ -47,8 +48,13 @@ export class Player {
     // dash recharge
     if (this.dashCharges < T.dashCharges) { this.dashRe += dt; if (this.dashRe >= T.dashRecharge) { this.dashRe = 0; this.dashCharges++; } }
     // heat
-    if (this.overheated > 0) { this.overheated -= dt; if (this.overheated <= 0) { this.heat = 0; g.audio.play('vent'); } else if (Math.random() < 0.5) { const m = this.model.muzzleWorld(); g.fx.smoke(m.x, m.y, m.z, 1, [0.4, 0.42, 0.45], 2, 0.5, 1.5); } }
-    else if (this.fireCd <= -0.12) this.heat = Math.max(0, this.heat - dt * (this.stats?.cool || 0.6));
+    this.heavyLock = Math.max(0, (this.heavyLock || 0) - dt); this.ventBuff = Math.max(0, (this.ventBuff || 0) - dt);
+    if (this.overheated > 0) {
+      // ACTIVE VENT: press vent while the marker crosses the window (0.55-0.85s into the lockout) to clear instantly + gain a damage buff
+      const el = OVERHEAT - this.overheated; this.ventWindow = el > 0.55 && el < 0.85;
+      if (input.consume('vent') && !this.ventTried) { this.ventTried = true; if (this.ventWindow) { this.overheated = 0; this.heat = 0; this.ventBuff = 3; g.audio.play('perfectDodge'); g.popText(this.pos.x, this.pos.z, 'PERFECT VENT', '#5ce6ff'); g.events.emit('perfectVent'); } else { this.overheated += 0.4; g.audio.play('uiBack'); g.popText(this.pos.x, this.pos.z, 'JAMMED', '#ff9a3c'); } }
+      if (this.overheated > 0) { this.overheated -= dt; if (this.overheated <= 0) { this.heat = 0.3; g.audio.play('vent'); } else if (Math.random() < 0.5) { const m = this.model.muzzleWorld(); g.fx.smoke(m.x, m.y, m.z, 1, [0.4, 0.42, 0.45], 2, 0.5, 1.5); } }
+    } else { this.ventTried = false; if (this.fireCd <= -0.12) this.heat = Math.max(0, this.heat - dt * (this.stats?.cool || 0.6)); }
     this.fireCd -= dt; this.comboT -= dt;
     const st = this.stats;
     // ===== state machine =====
@@ -61,10 +67,10 @@ export class Player {
         if (input.consume('melee') || (this.combo > 0 && this.comboT > 0 && input.consume('melee'))) { this.startMelee(); break; }
         if (input.consume('swap') && this.loadout[1 - this.slot]) { this.slot = 1 - this.slot; this.refreshWeapon(); g.audio.play('uiConfirm'); this.charging = false; this.charge = 0; }
         // heavy charge
-        if (input.held('heavy') && this.overheated <= 0 && st) { if (!this.charging) { this.charging = true; this.charge = 0; g.audio.play('charge', { dur: st.chargeTime * st.chargeMul }); } const before = this.charge; this.charge = Math.min(1, this.charge + dt / (st.chargeTime * st.chargeMul)); if (before < 1 && this.charge >= 1) { g.audio.play('chargeReady'); const m = this.model.muzzleWorld(); g.fx.sparks(m.x, m.y, m.z, 8, [st.col[0] / 3, st.col[1] / 3, st.col[2] / 3], 3); } }
+        if (input.held('heavy') && this.overheated <= 0 && this.heavyLock <= 0 && st) { if (!this.charging) { this.charging = true; this.charge = 0; g.audio.play('charge', { dur: st.chargeTime * st.chargeMul }); } const before = this.charge; this.charge = Math.min(1, this.charge + dt / (st.chargeTime * st.chargeMul)); if (before < 1 && this.charge >= 1) { g.audio.play('chargeReady'); const m = this.model.muzzleWorld(); g.fx.sparks(m.x, m.y, m.z, 8, [st.col[0] / 3, st.col[1] / 3, st.col[2] / 3], 3); } }
         else if (this.charging) { if (this.charge >= 1) this.heavy(); else g.audio.play('uiBack'); this.charging = false; this.charge = 0; }
         // light fire (held), bursts continue automatically
-        if (this.burstLeft > 0) { this.burstT -= dt; if (this.burstT <= 0) { this.fireShot(true); this.burstLeft--; this.burstT = st.burstGap; } }
+        if (this.burstLeft > 0 && this.overheated <= 0) { this.burstT -= dt; if (this.burstT <= 0) { this.fireShot(true); this.burstLeft--; this.burstT = st.burstGap; } }
         else if (input.held('fire') && !this.charging && this.fireCd <= 0 && this.overheated <= 0 && st) this.fire();
         const firing = input.held('fire') || this.charging;
         this.locomote(dt, wv, mag, firing ? (this.charging ? 0.55 : st?.moveMul || 1) : 1);
@@ -96,6 +102,7 @@ export class Player {
         if (t >= a1 + T.meleeRecover * (this.combo === 3 ? 1.4 : 1)) { this.endMelee(); }
         break;
       }
+      case 'drink': { this.vel.multiplyScalar(Math.exp(-dt * 12)); this.slide(dt); if (this.stateT > 0.5) { this.heal(this.maxHp * 0.6); g.fx.ring(this.pos.x, this.pos.z, [0.5, 2.5, 1], 2, 0.4); this.state = 'move'; this.stateT = 0; } if (wantDash && this.stateT < 0.45) { input.consume('dash'); this.startDash(mag > 0.1 ? this.moveAngle : this.aimAngle); g.popText(this.pos.x, this.pos.z, 'SPILLED', '#ff9a3c'); } break; }
       case 'special': { this.vel.multiplyScalar(Math.exp(-dt * 10)); this.slide(dt); if (this.stateT > 0.35) { this.state = 'move'; this.stateT = 0; } break; }
       case 'stun': { this.vel.multiplyScalar(Math.exp(-dt * 8)); this.slide(dt); if (this.stateT > T.hurtStun) { this.state = 'move'; this.stateT = 0; } if (wantDash && this.stateT > 0.06) { input.consume('dash'); this.startDash(mag > 0.1 ? this.moveAngle : this.aimAngle); } break; }
     }
@@ -113,7 +120,7 @@ export class Player {
   }
   slide(dt) { this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius); }
   startDash(ang) {
-    const g = this.g; this.state = 'dash'; this.stateT = 0; this.dashAng = ang; this.dashCharges--; this.invuln = Math.max(this.invuln, TUNING.dashIFrames);
+    const g = this.g; this.state = 'dash'; this.stateT = 0; this.dashAng = ang; this.dashCharges--; this.relayUsed = false; this.invuln = Math.max(this.invuln, TUNING.dashIFrames);
     this.charging = false; this.charge = 0; this.burstLeft = 0; g.audio.play('dash'); g.fx.dust(this.pos.x, this.pos.z, 6); this.ghost();
     this.g.events.emit('dash');
   }
@@ -121,8 +128,8 @@ export class Player {
     const obj = this.model.root.clone(true); const mat = glow(0xd8344a, 1.2, { transparent: true, opacity: 0.45, additive: true });
     obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; } o.layers.set(1); }); this.g.scene.add(obj); this.ghosts.push({ obj, t: 0, mat });
   }
-  nearMiss(p) { // perfect dodge: projectile grazes during i-frames
-    if (this.perfectCd > 0) return; this.perfectCd = 1.2; const g = this.g;
+  nearMiss(p) { // perfect dodge: projectile grazes during the first 60% of the dash
+    if (this.perfectCd > 0 || !this.dashing || this.stateT > TUNING.dashTime * 0.6) return; this.perfectCd = 1.2; const g = this.g;
     g.audio.play('perfectDodge'); g.slowmo(0.35, 0.3); this.g.addAsh(12); g.popText(this.pos.x, this.pos.z, 'PERFECT', '#5ce6ff'); this.dashCharges = Math.min(TUNING.dashCharges, this.dashCharges + 1); g.events.emit('perfectDodge');
   }
   fire() {
@@ -132,8 +139,8 @@ export class Player {
   }
   fireShot(isBurst) {
     const g = this.g, st = this.stats; const m = this.model.muzzleWorld(); const a0 = this.aimAngle;
-    const dmgMul = st.dmgMul * (g.run?.dmgMul || 1);
-    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = 1.1; g.audio.play('overheat'); }
+    const dmgMul = st.dmgMul * (g.run?.dmgMul || 1) * (this.ventBuff > 0 ? 1.2 : 1);
+    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; this.burstLeft = 0; g.audio.play('overheat'); }
     this.model.recoil = st.recoil; g.shake(st.shake, a0);
     const col = st.col, cn = [col[0] / 3, col[1] / 3, col[2] / 3];
     if (st.beam) { this.fireBeam(m, dmgMul); return; }
@@ -173,7 +180,8 @@ export class Player {
     const g = this.g, st = this.stats, m = this.model.muzzleWorld(), a = this.aimAngle, dx = Math.cos(a), dz = Math.sin(a);
     const dmgMul = st.dmgMul * (g.run?.dmgMul || 1); const cn = [st.col[0] / 3, st.col[1] / 3, st.col[2] / 3];
     this.model.recoil = 1.4; this.vel.x -= dx * 5; this.vel.z -= dz * 5;
-    this.heat = Math.min(0.95, this.heat + 0.25 * st.heatMul);
+    this.heat += 0.4 * st.heatMul; this.heavyLock = 0.3; this.fireCd = Math.max(this.fireCd, 0.25);
+    if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; g.audio.play('overheat'); }
     const kind = this.weapon.kind; g.events.emit('heavy', kind);
     if (kind === 'carbine') { // instant piercing rail
       const len = g.world.raycast(m.x, m.z, dx, dz, 18); g.audio.play('rail'); g.shake(0.35, a); g.hitstop(0.04);
@@ -216,6 +224,7 @@ export class Player {
     g.fx.explosion(this.pos.x, 0.5, this.pos.z, 1.4, [1, 0.5, 0.15]);
     g.proj.list = g.proj.list.filter((p) => { if (p.team === 'enemy' && Math.hypot(p.x - this.pos.x, p.z - this.pos.z) < 6) { g.fx.sparks(p.x, p.y, p.z, 2, [1, 0.6, 0.2], 2); g.dropAsh(p.x, p.z, 1); return false; } return true; });
     for (const e of g.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - this.pos.x, e.pos.z - this.pos.z); if (d < 5.5) g.damage(e, { amount: 60 * (g.run?.specialMul || 1), knockX: (e.pos.x - this.pos.x) / d * 12, knockZ: (e.pos.z - this.pos.z) / d * 12, stagger: 1, src: 'special', col: [3, 1.2, 0.4], status: ['burn'], x: e.pos.x, z: e.pos.z }); }
+    if (g.run?.mods.pulseHeal) this.heal(g.run.mods.pulseHeal);
     g.events.emit('special');
   }
   hurt(amount, sx, sz, src, environmental = false) {

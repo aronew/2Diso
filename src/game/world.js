@@ -68,7 +68,7 @@ export class World {
       wall: wallTexture(pal, s + 2, opts.plate ? 'tech' : 'stone'),
       cap: solidNoise(pal.wall.slice(2, 5), s + 3, 32, 0.25),
       rock: solidNoise(pal.rock, s + 4, 32, 0.3),
-      hazard: solidNoise([0x3a0c02, 0x8a2a06, 0xd85a10, 0xffb040], s + 6, 32, 0.18),
+      hazard: solidNoise([0x4a1e04, 0xa8500c, 0xe08a1c, 0xffc860], s + 6, 32, 0.18),
     };
     for (const t of Object.values(tex)) t.repeat.set(1, 1);
     const B = { floor: new QuadBuf(), floor2: new QuadBuf(), wall: new QuadBuf(), cap: new QuadBuf(), rock: new QuadBuf(), low: new QuadBuf(), hazard: new QuadBuf(), trim: new QuadBuf() };

@@ -50,7 +50,7 @@ export class Projectiles {
             const rr = pl.radius + p.r, d2 = (pl.pos.x - p.x) ** 2 + (pl.pos.z - p.z) ** 2;
             if (pl.parryActive && d2 < (pl.parryR + p.r) ** 2 && pl.inArc(p.x, p.z)) { this.reflect(p); break; }
             if (d2 < rr * rr) { if (pl.hurt(p.dmg, p.x, p.z, p)) { dead = true; g.fx.sparks(p.x, p.y, p.z, 6, p.colN || [1, 0.4, 0.2], 4); } break; }
-            else if (pl.dashing && d2 < (rr + 0.7) ** 2) pl.nearMiss(p);
+            else if (pl.dashing && d2 < (rr + 0.35) ** 2) pl.nearMiss(p);
           }
         }
       }
@@ -83,6 +83,6 @@ export class Projectiles {
   reflect(p) {
     const g = this.g, pl = g.player; p.team = 'player'; p.hit = new Set();
     const a = pl.aimAngle, sp = Math.hypot(p.vx, p.vz) * 1.6; p.vx = Math.cos(a) * sp; p.vz = Math.sin(a) * sp; p.dmg = Math.max(18, p.dmg * 3); p.col = [3, 2.2, 0.8]; p.life = p.t + 1.5; p.crit = true; p.pierce = 1;
-    g.fx.sparks(p.x, p.y, p.z, 10, [1, 0.8, 0.3], 6); g.audio.play('clang'); g.hitstop(0.05); g.addAsh(6); g.popText(p.x, p.z, 'PARRY', '#ffd36a');
+    g.fx.sparks(p.x, p.y, p.z, 10, [1, 0.8, 0.3], 6); g.audio.play('clang'); g.hitstop(0.05); g.addAsh(6); g.popText(p.x, p.z, 'PARRY', '#ffd36a'); if (g.run?.mods.parryHeal) pl.heal(g.run.mods.parryHeal);
   }
 }

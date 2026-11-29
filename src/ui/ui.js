@@ -51,7 +51,7 @@ export class GameUI {
     const it = items[m.sel];
     if (it && it.adjust && (inp.wasPressed('left') || inp.wasPressed('right'))) { it.adjust(inp.wasPressed('right') ? 1 : -1); audio.play('ui'); }
     const click = inp.pressed.has('Mouse0') && m.hit && m.hit(lm.x, lm.y) >= 0;
-    if (inp.wasPressed('confirm') || click || (inp.pressed.has('Space') && m.cards)) {
+    if ((m.lockT === undefined || this.t - m.openedAt > m.lockT) && (inp.wasPressed('confirm') || click)) {
       if (m.cards) { m.choose(m.sel); }
       else if (it && !it.disabled && it.action) { audio.play('uiConfirm'); it.action(); }
       else if (it && it.adjust) it.adjust(1);
@@ -92,7 +92,7 @@ export class GameUI {
     ] });
   }
   controlsMenu(back) {
-    const g = this.g, inp = g.input; const names = { up: 'Move Up', down: 'Move Down', left: 'Move Left', right: 'Move Right', fire: 'Fire (Light)', heavy: 'Charge (Heavy)', melee: 'Cleaver / Parry', dash: 'Dash', special: 'Ash Pulse', interact: 'Interact', swap: 'Swap Weapon', map: 'Map', inventory: 'Build', pause: 'Pause' };
+    const g = this.g, inp = g.input; const names = { up: 'Move Up', down: 'Move Down', left: 'Move Left', right: 'Move Right', fire: 'Fire (Light)', heavy: 'Charge (Heavy)', melee: 'Cleaver / Parry', dash: 'Dash', special: 'Ash Pulse', interact: 'Interact', vent: 'Active Vent', flask: 'Ember Flask', swap: 'Swap Weapon', map: 'Map', inventory: 'Build', pause: 'Pause' };
     const pretty = (c) => c.replace('Key', '').replace('Mouse0', 'LMB').replace('Mouse2', 'RMB').replace('Mouse1', 'MMB').replace('Arrow', '').replace('Left', ' L').replace('Digit', '');
     const items = Object.keys(names).map((a) => ({ label: names[a], right: () => (inp.rebinding === a ? '...PRESS...' : inp.binds[a].map(pretty).join(' / ')), action: () => inp.startRebind(a, () => { g.persist(); audio.play('uiConfirm'); }) }));
     items.push({ label: 'Reset to Defaults', action: () => { import('../core/input.js').then((m) => { inp.binds = JSON.parse(JSON.stringify(m.DEFAULT_BINDS)); g.persist(); }); } }, { label: 'Back', action: back });
@@ -101,8 +101,8 @@ export class GameUI {
   textScreen(title, lines, back) { this.open({ title, kind: 'text', lines, onBack: back, items: [{ label: 'Back', action: back }] }); }
   // ---------------------------------------------------------- gameplay popups
   openFragmentChoice(offers) {
-    const g = this.g; const pick = (i) => { const f = offers[i]; const r = g.run.mods; f.apply(r, g); r.dmgMul *= 1 + 0.06 * f.rarity; r.fragments.push({ id: f.id, echo: f.echo, name: f.name, rarity: f.rarity }); g.refreshBoons(); this.menu = null; audio.play('uiConfirm'); audio.play('heal'); this.toast('Memory absorbed: ' + f.name, ECHOES[f.echo].col); g.events.emit('fragment', f); };
-    this.open({ kind: 'fragments', title: 'ABSORB A MEMORY', cards: offers.length, offers, choose: pick, back: false, sel: 1 % offers.length, pause: true });
+    const g = this.g; const pick = (i) => { const f = offers[i]; const r = g.run.mods; f.apply(r, g, RARITY_MUL[f.rarity]); r.fragments.push({ id: f.id, echo: f.echo, name: f.name, rarity: f.rarity }); g.refreshBoons(); this.menu = null; audio.play('uiConfirm'); audio.play('heal'); this.toast('Memory absorbed: ' + f.name, ECHOES[f.echo].col); g.events.emit('fragment', f); };
+    this.open({ kind: 'fragments', title: 'ABSORB A MEMORY', cards: offers.length, offers, choose: pick, back: false, sel: 1 % offers.length, pause: true, lockT: 0.5, openedAt: this.t });
   }
   showLoot(item) { this.lootPopup = { item, t: 0 }; this.g.events.emit('loot', item); }
   dialogue(npc, key, after) {
@@ -211,7 +211,7 @@ export class GameUI {
     const lines = victory ? ['The guardian is silenced. The gate dims.', ''] : abandoned ? ['You signal the dropship and withdraw.', ''] : ['The Ash Core gutters. The dropship recovers your body.', ''];
     lines.push(`Rooms cleared   ${r.rooms}`, `Machines        ${r.kills}`, `Time            ${Math.floor(r.time / 60)}:${String(Math.floor(r.time % 60)).padStart(2, '0')}`, '');
     lines.push('KEPT:', `  +${r.scrap} Scrap   +${r.cores} Cores   ${r.found} weapon(s)   memories`, 'LOST:', `  ${Math.floor(g.run.ash)} Ash   ${r.fragments} Fragments`);
-    this.open({ kind: 'death', victory, title: victory ? 'EXPEDITION COMPLETE' : abandoned ? 'EXTRACTED' : 'ROOK HAS FALLEN', lines, back: false, items: [{ label: 'Return to The Last Ember', action: () => { this.menu = null; this.fadeTo(() => g.enterHub(true)); } }] });
+    const planet = g.run.planet; this.open({ kind: 'death', victory, title: victory ? 'EXPEDITION COMPLETE' : abandoned ? 'EXTRACTED' : 'ROOK HAS FALLEN', lines, back: false, items: [{ label: 'Return to The Last Ember', action: () => { this.menu = null; this.fadeTo(() => g.enterHub(true)); } }, { label: 'Redeploy to ' + PLANETS[planet].name + ' (new seed)', action: () => { this.menu = null; audio.play('warp'); this.fadeTo(() => g.startRun(planet)); } }] });
   }
   // ---------------------------------------------------------- drawing
   draw() {
@@ -268,7 +268,7 @@ export class GameUI {
     if (g.mode === 'lab') { this.panel(8, 54, 150, 22, UI.panelEdge, 'rgba(6,10,18,0.6)'); f.draw(x, 'DPS ' + Math.round(g.labDps || 0), 14, 58, UI.orange); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), 152, 58, UI.dim, 1, 'right'); f.draw(x, 'TRAINING DECK', 14, 67, UI.faint); }
     // --- boss bar
     const b = g.boss; if (b && !b.dead) { const bw = 270, bx0 = Math.round((W - bw) / 2) - 40, by = H - 38; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, by - 4, bw + 16, 34);
-      f.draw(x, this.bossName, bx0, by, UI.ink, 1, 'left'); f.draw(x, this.bossTitle, bx0, by + 22, UI.faint, 1, 'left');
+      f.draw(x, this.bossName, bx0, by, UI.ink, 1, 'left'); f.draw(x, this.bossTitle, bx0, by + 22, '#a0aab8', 1, 'left');
       this.bar(bx0, by + 13, bw * intro, 6, b.hp / b.maxHp, b.invulnerable ? '#888' : (Math.sin(this.t * 30) > 0 && b.flash > 0.3 ? '#ffd8a0' : '#e8762a'), '#201008', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), by + 11, 1, 10);
       if (b.phase === 2) f.draw(x, 'PHASE II', bx0 + bw, by + 22, UI.orange, 1, 'right'); }
     // --- interaction prompt
@@ -293,7 +293,7 @@ export class GameUI {
     const dps = weaponDPS(item), cd = cmp ? weaponDPS(cmp) : 0; f.draw(x, dps + ' DPS', px + 6, py + 26, UI.dim);
     if (cmp) { const d = dps - cd; f.draw(x, (d >= 0 ? '+' : '') + d + (d >= 0 ? ' ^' : ' v'), px + 154, py + 26, d >= 0 ? UI.green : UI.crimson, 1, 'right'); }
     item.mods.forEach((m, i) => f.draw(x, '+ ' + modText(m), px + 6, py + 37 + i * 9, UI.cyan));
-    f.draw(x, 'E TAKE (KEPT ON DEATH)', px + 6, py + ph - 10, UI.faint);
+    f.draw(x, 'E EQUIP (KEPT ON DEATH)', px + 6, py + ph - 10, UI.faint);
   }
   hudRects() { const g = this.g, r = [[8, 8, 150, 50], [W - 168, H - 44, 160, 36]]; if (g.run) { if (!(g.boss && !g.boss.dead)) r.push([W - 120, 8, 112, 66]); r.push([W - 96, g.boss && !g.boss.dead ? 8 : 80, 88, 26]); } if (g.boss && !g.boss.dead) r.push([W / 2 - 183, H - 42, 286, 36]); if (g.mode === 'lab') r.push([8, 54, 150, 22]); return r; }
   drawWorldText() {
@@ -317,7 +317,7 @@ export class GameUI {
       const pts = [P(r.x, r.z), P(r.x + r.w, r.z), P(r.x + r.w, r.z + r.h), P(r.x, r.z + r.h)]; x.fillStyle = r.id === run.current ? '#3c6a80' : rs.visited ? '#263a4c' : '#121a24'; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill();
       x.strokeStyle = rs.active ? '#d8344a' : rs.visited ? '#3c5468' : '#1e2a36'; x.stroke();
       const icon = { boss: ['#d8344a', 'X'], shop: ['#ffd36a', '$'], rest: ['#7cf2a0', '+'], treasure: ['#ffd36a', '*'], secret: ['#b48cff', '?'], event: ['#5ce6ff', '!'], elite: ['#ff9a3c', '#'], start: ['#5ce6ff', '^'] }[r.type];
-      if (icon && (rs.visited || r.type === 'boss')) { const [px, py] = P(r.cx, r.cz); font.draw(x, icon[1], px, py - 3, icon[0], 1, 'center'); } }
+      if (icon && (rs.visited || adj || r.type === 'boss')) { const [px, py] = P(r.cx, r.cz); font.draw(x, icon[1], px, py - 3, icon[0], 1, 'center'); } }
     const [ppx, ppy] = P(g.player.pos.x, g.player.pos.z); x.fillStyle = '#fff'; x.fillRect(Math.round(ppx) - 1, Math.round(ppy) - 1, 3, 3); x.fillStyle = UI.crimson; x.fillRect(Math.round(ppx), Math.round(ppy), 1, 1);
     x.restore(); if (big) font.draw(x, 'M CLOSE MAP', ox + mw - 6, oy + mh - 11, UI.faint, 1, 'right');
   }
@@ -328,15 +328,17 @@ export class GameUI {
     font.draw(x, b.title, W / 2, y, UI.ink, 1, 'center'); if (b.sub) font.draw(x, b.sub, W / 2, y + 14, UI.dim, 1, 'center'); x.globalAlpha = 1;
   }
   drawToasts() { const x = this.x; this.toasts.forEach((t, i) => { const a = Math.min(1, t.t * 5, (4 - t.t) * 2); x.globalAlpha = a; const sc = this.g.save.settings.textScale > 1 ? 2 : 1; const w = font.width(t.msg, sc) + 12; const y = H - 64 - i * (sc * 7 + 8); this.panel(8, y, w, sc * 7 + 6); font.draw(x, t.msg, 14, y + 3, t.col, sc); x.globalAlpha = 1; }); }
-  drawLoot() { const l = this.lootPopup; if (!l) return; l.t += 1 / 60; if (l.t > 3) { this.lootPopup = null; return; } const x = this.x; x.globalAlpha = Math.min(1, (3 - l.t) * 2); font.draw(x, 'ACQUIRED: ' + RARITY[l.item.rarity] + ' ' + WEAPONS[l.item.kind].name, W / 2, 150, UI.rarity[l.item.rarity], 1, 'center'); font.draw(x, 'Equip at the Armory aboard The Last Ember', W / 2, 160, UI.dim, 1, 'center'); x.globalAlpha = 1; }
+  drawLoot() { const l = this.lootPopup; if (!l) return; l.t += 1 / 60; if (l.t > 3) { this.lootPopup = null; return; } const x = this.x; x.globalAlpha = Math.min(1, (3 - l.t) * 2); font.draw(x, 'ACQUIRED: ' + RARITY[l.item.rarity] + ' ' + WEAPONS[l.item.kind].name, W / 2, 150, UI.rarity[l.item.rarity], 1, 'center'); font.draw(x, 'Equipped now. Kept in the Armory after the run.', W / 2, 160, UI.dim, 1, 'center'); x.globalAlpha = 1; }
   drawFade() { if (this.fade > 0) { this.x.fillStyle = `rgba(2,3,8,${this.fade})`; this.x.fillRect(0, 0, W, H); } }
   drawCursor() {
     const g = this.g; if (g.input.usingPad && !this.menu && g.mode !== 'title') return; const m = this.mouseL(); const x = this.x; const cx = Math.round(m.x), cy = Math.round(m.y);
     const inMenu = !!this.menu || g.mode === 'title'; const col = inMenu ? UI.ink : g.player?.charging ? (g.player.charge >= 1 ? '#ffffff' : UI.gold) : UI.cyan;
     x.fillStyle = '#000'; for (const [dx, dy, w, h] of [[-6, -1, 4, 3], [3, -1, 4, 3], [-1, -6, 3, 4], [-1, 3, 3, 4]]) x.fillRect(cx + dx, cy + dy, w, h);
     x.fillStyle = col; for (const [dx, dy, w, h] of [[-5, 0, 3, 1], [3, 0, 3, 1], [0, -5, 1, 3], [0, 3, 1, 3]]) x.fillRect(cx + dx, cy + dy, w, h); x.fillRect(cx, cy, 1, 1);
-    const pl = g.player; if (!inMenu && pl && (pl.heat > 0.05 || pl.overheated > 0)) { const n = 16, lit = Math.round(pl.heat * n); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2; const px2 = Math.round(cx + Math.cos(a) * 9), py2 = Math.round(cy + Math.sin(a) * 9);
-      x.fillStyle = pl.overheated > 0 ? (Math.sin(this.t * 20) > 0 ? '#ff4a2a' : '#5a1a10') : i < lit ? (pl.heat > 0.7 ? '#ff9a3c' : '#5ce6ff') : 'rgba(0,0,0,0.5)'; x.fillRect(px2, py2, 1, 1); } }
+    const pl = g.player; if (!inMenu && pl && (pl.heat > 0.05 || pl.overheated > 0)) { const n = 24, lit = Math.round(pl.heat * n), OH = 1.8, el = pl.overheated > 0 ? OH - pl.overheated : 0;
+      for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2; const px2 = Math.round(cx + Math.cos(a) * 10), py2 = Math.round(cy + Math.sin(a) * 10); const f0 = i / n * OH;
+        if (pl.overheated > 0) x.fillStyle = f0 >= 0.55 && f0 < 0.85 ? '#5ce6ff' : f0 < el ? '#ff4a2a' : '#3a1208'; else x.fillStyle = i < lit ? (pl.heat > 0.7 ? '#ff9a3c' : '#5ce6ff') : 'rgba(0,0,0,0.5)'; x.fillRect(px2, py2, 1, 1); }
+      if (pl.overheated > 0) { const a = -Math.PI / 2 + el / OH * Math.PI * 2; x.fillStyle = '#ffffff'; x.fillRect(Math.round(cx + Math.cos(a) * 10) - 1, Math.round(cy + Math.sin(a) * 10) - 1, 3, 3); if (!pl.ventTried) font.draw(x, 'R VENT', cx, cy + 14, pl.ventWindow ? UI.cyan : UI.dim, 1, 'center'); } }
   }
   drawTitle() {
     const x = this.x, t = this.t; const f = font;
@@ -401,11 +403,11 @@ export class GameUI {
       f.draw(x, E.name.toUpperCase(), cx + cw / 2, cy + 46, E.col, 1, 'center'); f.draw(x, o.name, cx + cw / 2, cy + 60, '#ffffff', 1, 'center');
       f.draw(x, ['COMMON', 'RARE', 'EPIC'][o.rarity] + (o.duo ? ' DUO' : ''), cx + cw / 2, cy + 72, [UI.dim, UI.cyan, UI.violet][o.rarity], 1, 'center');
       f.wrap(o.text, cw - 16).forEach((l, k) => f.draw(x, l, cx + 8, cy + 90 + k * 10, UI.ink));
-      if (o.rarity) f.draw(x, '+' + (6 * o.rarity) + '% damage (rarity)', cx + 8, cy + 130, UI.cyan);
+      if (o.rarity) f.draw(x, 'x' + RARITY_MUL[o.rarity] + ' potency (rarity)', cx + 8, cy + 130, UI.cyan);
       x.fillStyle = UI.panelEdge; x.fillRect(cx + 8, cy + 146, cw - 16, 1);
       f.wrap('"' + o.mem + '"', cw - 16).forEach((l, k) => f.draw(x, l, cx + 8, cy + 154 + k * 10, UI.faint)); });
     m.hit = (mx, my) => { for (const [i, [rx, ry, rw, rh]] of rects.entries()) if (mx >= rx && mx < rx + rw && my >= ry && my < ry + rh) return i; return -1; };
-    f.draw(x, '< A  D >   E / CLICK TO ABSORB', W / 2, H - 30, UI.faint, 1, 'center');
+    f.draw(x, '< A  D >   E / ENTER / CLICK TO ABSORB', W / 2, H - 30, this.t - m.openedAt > m.lockT ? UI.faint : '#20262e', 1, 'center');
   }
   drawDialogue(m) {
     const x = this.x, f = font, N = NPCS[m.npc]; const py = H - 92, px = 60, pw = W - 120; this.panel(px, py, pw, 76);

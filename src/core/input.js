@@ -2,9 +2,9 @@
 export const DEFAULT_BINDS = {
   up: ['KeyW', 'ArrowUp'], down: ['KeyS', 'ArrowDown'], left: ['KeyA', 'ArrowLeft'], right: ['KeyD', 'ArrowRight'],
   fire: ['Mouse0'], heavy: ['Mouse2'], melee: ['KeyF'], dash: ['Space', 'ShiftLeft'], special: ['KeyQ'],
-  interact: ['KeyE'], flask: ['KeyH'], swap: ['Tab'], map: ['KeyM'], inventory: ['KeyI'], pause: ['Escape', 'KeyP'], confirm: ['Enter', 'KeyE'], back: ['Escape', 'Backspace'],
+  interact: ['KeyE'], flask: ['KeyH'], vent: ['KeyR'], swap: ['Tab'], map: ['KeyM'], inventory: ['KeyI'], pause: ['Escape', 'KeyP'], confirm: ['Enter', 'KeyE'], back: ['Escape', 'Backspace'],
 };
-const PAD = { fire: 7, heavy: 6, melee: 2, dash: 0, special: 5, interact: 3, flask: 1, swap: 4, map: 8, inventory: 8, pause: 9, confirm: 0, back: 1, up: 12, down: 13, left: 14, right: 15 };
+const PAD = { fire: 7, heavy: 6, melee: 2, dash: 0, special: 5, interact: 3, flask: 1, vent: 10, swap: 4, map: 8, inventory: 11, pause: 9, confirm: 0, back: 1, up: 12, down: 13, left: 14, right: 15 };
 
 export class Input {
   constructor(canvas) {

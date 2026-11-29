@@ -1,13 +1,13 @@
 import * as THREE from 'three';
-import { toon, glow } from './materials.js';
+import { toon, toonD, glow } from './materials.js';
 // Procedural prop library. Each builder returns { obj, light?, emit?, block? }.
 const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
 const cyl = (rt, rb, h, seg, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
 const glowOnly = (o) => { o.castShadow = false; o.receiveShadow = false; return o; };
 
 export function makeProp(kind, pal, rng) {
-  const g = new THREE.Group(); const stone = toon(pal.wall[4]), stoneD = toon(pal.wall[3]), stoneL = toon(pal.wall[5]);
-  const metal = toon(0x3a4656), metalD = toon(0x232b36), metalL = toon(0x6a7a8a), acc = pal.accent;
+  const g = new THREE.Group(); const stone = toonD(pal.wall[4], 'stone'), stoneD = toonD(pal.wall[3], 'stone'), stoneL = toonD(pal.wall[5], 'stone');
+  const metal = toonD(0x3a4656), metalD = toonD(0x232b36), metalL = toonD(0x6a7a8a), acc = pal.accent;
   const out = { obj: g };
   switch (kind) {
     case 'pillar': {
@@ -35,9 +35,9 @@ export function makeProp(kind, pal, rng) {
       out.light = { y: 1.2, color: acc, intensity: 1.0, dist: 3.2, flicker: 0.1 }; out.block = 1; break;
     }
     case 'crate': {
-      const s = rng.range(0.55, 0.8); const cc = rng.pick([0x5a4632, 0x3e5058, 0x5a5a3a]); g.add(box(s, s, s, toon(cc), 0, s / 2, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.8, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.2, 0));
+      const s = rng.range(0.55, 0.8); const cc = rng.pick([0x5a4632, 0x3e5058, 0x5a5a3a]); g.add(box(s, s, s, toonD(cc, 'bevel'), 0, s / 2, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.8, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.2, 0));
       g.add(box(0.08, s + 0.02, s + 0.03, toon(0x2a221a), 0, s / 2, 0)); g.add(box(s * 0.4, s * 0.25, 0.02, toon(0xd8d0b8), s * 0.15, s * 0.5, s / 2 + 0.01)); g.add(box(s * 0.25, 0.04, 0.025, toon(0xd9822b), s * 0.15, s * 0.5, s / 2 + 0.02));
-      if (rng.chance(0.5)) { const s2 = s * 0.7; const c = box(s2, s2, s2, toon(0x5a4632), 0.05, s + s2 / 2, 0); c.rotation.y = 0.4; g.add(c); }
+      if (rng.chance(0.5)) { const s2 = s * 0.7; const c = box(s2, s2, s2, toonD(0x5a4632, 'bevel'), 0.05, s + s2 / 2, 0); c.rotation.y = 0.4; g.add(c); }
       g.rotation.y = rng.range(0, 1.5); out.block = 1; break;
     }
     case 'barrel': {
@@ -73,7 +73,7 @@ export function makeProp(kind, pal, rng) {
     }
     case 'cables': {
       const pts = []; for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(i * 0.3 - 0.75, 0.025, Math.sin(i * 0.9) * 0.15));
-      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.03, 4), toon(0x4a3a2c)); t.scale.y = 0.6; t.receiveShadow = true; g.add(t);
+      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.03, 4), toonD(0x4a3a2c, 'bevel')); t.scale.y = 0.6; t.receiveShadow = true; g.add(t);
       const t2 = new THREE.Mesh(t.geometry, toon(0x2c4a4a)); t2.position.z = 0.12; t2.scale.y = 0.6; g.add(t2); break;
     }
     case 'lamp': {
@@ -132,15 +132,15 @@ export function makeProp(kind, pal, rng) {
       out.spin = [holo, ring]; out.light = { y: 1.6, color: 0x5ce6ff, intensity: 2.4, dist: 6 }; out.block = 1; break;
     }
     case 'chair': { g.add(box(0.5, 0.1, 0.5, metal, 0, 0.45, 0)); g.add(box(0.5, 0.6, 0.08, toon(0x6a5032), 0, 0.8, -0.22)); g.add(cyl(0.05, 0.05, 0.4, 6, metalD, 0, 0.2, 0)); break; }
-    case 'table': { g.add(box(1.4, 0.08, 0.8, toon(0x4a3a2c), 0, 0.7, 0)); for (const sx of [-0.6, 0.6]) for (const sz of [-0.3, 0.3]) g.add(box(0.07, 0.7, 0.07, metalD, sx, 0.35, sz));
+    case 'table': { g.add(box(1.4, 0.08, 0.8, toonD(0x4a3a2c, 'bevel'), 0, 0.7, 0)); for (const sx of [-0.6, 0.6]) for (const sz of [-0.3, 0.3]) g.add(box(0.07, 0.7, 0.07, metalD, sx, 0.35, sz));
       g.add(box(0.14, 0.12, 0.14, toon(0xd8d0c0), -0.3, 0.8, 0.1)); g.add(box(0.12, 0.1, 0.12, toon(0x8a6a3a), 0.35, 0.79, -0.1)); g.add(glowOnly(box(0.06, 0.12, 0.06, glow(0xffb060, 3), 0.05, 0.82, 0)));
       out.light = { y: 1.0, color: 0xffb060, intensity: 0.8, dist: 2.5, flicker: 0.3 }; out.block = 1; break; }
-    case 'stool': { g.add(cyl(0.18, 0.18, 0.08, 6, toon(0x5a4632), 0, 0.42, 0)); g.add(cyl(0.04, 0.06, 0.4, 5, metalD, 0, 0.2, 0)); break; }
-    case 'bed': { g.add(box(0.9, 0.35, 1.9, metalD, 0, 0.18, 0)); g.add(box(0.85, 0.12, 1.8, toon(0xd8dce0), 0, 0.42, 0)); g.add(box(0.8, 0.1, 0.35, toon(0xeef0f2), 0, 0.52, -0.7)); g.add(box(0.86, 0.06, 1.0, toon(0x2c5a6a), 0, 0.5, 0.35)); out.block = 1; break; }
+    case 'stool': { g.add(cyl(0.18, 0.18, 0.08, 6, toonD(0x5a4632, 'bevel'), 0, 0.42, 0)); g.add(cyl(0.04, 0.06, 0.4, 5, metalD, 0, 0.2, 0)); break; }
+    case 'bed': { g.add(box(0.9, 0.35, 1.9, metalD, 0, 0.18, 0)); g.add(box(0.85, 0.12, 1.8, toonD(0xd8dce0, 'bevel'), 0, 0.42, 0)); g.add(box(0.8, 0.1, 0.35, toon(0xeef0f2), 0, 0.52, -0.7)); g.add(box(0.86, 0.06, 1.0, toonD(0x2c5a6a, 'bevel'), 0, 0.5, 0.35)); out.block = 1; break; }
     case 'scanner': { g.add(box(1.0, 0.3, 2.0, metalD, 0, 0.15, 0)); g.add(box(1.1, 0.12, 0.2, metal, 0, 1.6, 0)); for (const sx of [-0.5, 0.5]) g.add(box(0.1, 1.6, 0.14, metal, sx, 0.8, 0));
-      out.scan = glowOnly(box(0.9, 0.04, 0.08, glow(0x7cf2a0, 3), 0, 1.0, 0)); g.add(out.scan); g.add(box(0.8, 0.12, 1.8, toon(0xc8d0d4), 0, 0.36, 0));
+      out.scan = glowOnly(box(0.9, 0.04, 0.08, glow(0x7cf2a0, 3), 0, 1.0, 0)); g.add(out.scan); g.add(box(0.8, 0.12, 1.8, toonD(0xc8d0d4, 'bevel'), 0, 0.36, 0));
       out.light = { y: 1.2, color: 0x7cf2a0, intensity: 1.4, dist: 4 }; out.block = 1; break; }
-    case 'locker': { for (let i = 0; i < 3; i++) { g.add(box(0.42, 1.7, 0.45, toon(i === 1 ? 0x3a4a5a : 0x34404e), -0.44 + i * 0.44, 0.85, 0)); g.add(box(0.06, 0.12, 0.02, metalL, -0.34 + i * 0.44, 0.95, 0.23)); } out.block = 1; break; }
+    case 'locker': { for (let i = 0; i < 3; i++) { g.add(box(0.42, 1.7, 0.45, toonD(i === 1 ? 0x3a4a5a : 0x34404e, 'bevel'), -0.44 + i * 0.44, 0.85, 0)); g.add(box(0.06, 0.12, 0.02, metalL, -0.34 + i * 0.44, 0.95, 0.23)); } out.block = 1; break; }
     case 'bunk': { for (const y of [0.35, 1.25]) { g.add(box(0.9, 0.1, 1.9, metalD, 0, y, 0)); g.add(box(0.85, 0.1, 1.8, toon(y > 1 ? 0x5a4a32 : 0x3a4a3a), 0, y + 0.1, 0)); } for (const sx of [-0.42, 0.42]) for (const sz of [-0.9, 0.9]) g.add(box(0.06, 1.5, 0.06, metal, sx, 0.75, sz)); out.block = 1; break; }
     case 'anvil': { g.add(box(0.5, 0.4, 0.5, metalD, 0, 0.2, 0)); g.add(box(0.9, 0.25, 0.4, metal, 0, 0.52, 0)); g.add(box(0.3, 0.15, 0.3, metal, 0.5, 0.58, 0)); g.add(box(0.06, 0.06, 0.5, toon(0x5a3a1a), -0.2, 0.7, 0.1)).rotation.y = 0.5; out.block = 1; break; }
     case 'furnace': { g.add(box(1.4, 1.6, 1.0, stoneD, 0, 0.8, 0)); g.add(box(1.5, 0.2, 1.1, metal, 0, 1.7, 0)); g.add(box(0.4, 1.0, 0.4, metalD, 0.35, 2.2, -0.2)); g.add(glowOnly(box(0.8, 0.5, 0.05, glow(0xff7a2a, 3.2), 0, 0.6, 0.5)));
@@ -149,7 +149,7 @@ export function makeProp(kind, pal, rng) {
       for (let i = 0; i < 3; i++) { g.add(box(0.1, 0.1, 0.8, metalD, -0.45 + i * 0.45, 1.25, 0.0)).rotation.x = Math.PI / 2; g.add(glowOnly(box(0.06, 0.06, 0.2, glow([0x5ce6ff, 0xff8a2a, 0xb48cff][i], 2.5), -0.45 + i * 0.45, 1.25, 0.12))); } out.block = 1; break; }
     case 'generator': { g.add(box(1.2, 1.0, 1.0, metalD, 0, 0.5, 0)); g.add(cyl(0.35, 0.35, 1.1, 8, metal, 0, 0.55, 0)).rotation.z = Math.PI / 2; for (let i = 0; i < 4; i++) g.add(box(0.05, 0.6, 1.02, metalL, -0.45 + i * 0.3, 0.5, 0));
       g.add(glowOnly(box(0.2, 0.08, 0.02, glow(0x7cf2a0, 2.5), 0.3, 0.85, 0.51))); out.emit = { type: 'sparks', y: 1.0 }; out.block = 1; break; }
-    case 'cargo': { const cols = [0x5a4632, 0x3a5058, 0x5a5a3a]; for (let i = 0; i < 3; i++) { const px = (i % 2) * 0.95 - 0.45, py = 0.4 + (i === 2 ? 0.8 : 0), pz = i === 2 ? 0 : 0.1; g.add(box(0.9, 0.8, 0.9, toon(cols[i]), px, py, pz));
+    case 'cargo': { const cols = [0x5a4632, 0x3a5058, 0x5a5a3a]; for (let i = 0; i < 3; i++) { const px = (i % 2) * 0.95 - 0.45, py = 0.4 + (i === 2 ? 0.8 : 0), pz = i === 2 ? 0 : 0.1; g.add(box(0.9, 0.8, 0.9, toonD(cols[i], 'bevel'), px, py, pz));
         g.add(box(0.94, 0.07, 0.94, metalD, px, py + 0.3, pz)); g.add(box(0.94, 0.07, 0.94, metalD, px, py - 0.3, pz)); g.add(box(0.1, 0.82, 0.93, toon(0x2a221a), px, py, pz));
         g.add(box(0.4, 0.22, 0.02, toon(0xd8d0b8), px + 0.18, py, pz + 0.46)); g.add(box(0.26, 0.04, 0.025, toon(0xd9822b), px + 0.18, py + 0.02, pz + 0.47)); g.add(box(0.05, 0.05, 0.03, glow(0x7cf2a0, 2.4), px - 0.32, py + 0.2, pz + 0.47)); } out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }

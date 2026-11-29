@@ -1,9 +1,9 @@
 import * as THREE from 'three';
-import { GRAD, glow } from '../render/materials.js';
+import { GRAD, glow, DETAIL } from '../render/materials.js';
 import { STATUS } from './combat.js';
 import { markCharacter } from '../render/pipeline.js';
 // Machine enemies. Every attack = windup (telegraphed) -> active -> recovery (punish window).
-const tm = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD });
+const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.16), gradientMap: GRAD, map: DETAIL.plate });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
@@ -87,7 +87,7 @@ export class Enemy {
         bx(b, 0.46, 0.8, 0.36, body, 0, 1.15, 0).rotation.x = 0.35; bx(b, 0.62, 0.22, 0.42, plate, 0, 1.5, 0.08).rotation.x = 0.35; // torso + shoulder mantle
         const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 6), dark); cowl.position.set(0, 1.78, 0.2); cowl.rotation.x = 0.6; cowl.castShadow = true; b.add(cowl);
         bx(b, 0.22, 0.05, 0.05, this.eyeMat, 0, 1.66, 0.42).castShadow = false; bx(b, 0.06, 0.06, 0.05, this.eyeMat, 0.08, 1.58, 0.42).castShadow = false;
-        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.14, 0.95, 0.14, dark, 0.18 * s, 0.48, -0.1); L.rotation.z = 0.15 * s; this.parts.legs.push(L); bx(b, 0.18, 0.12, 0.3, plate, 0.2 * s, 0.06, 0.0); }
+        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.14, 0.95, 0.14, body, 0.18 * s, 0.48, -0.1); L.rotation.z = 0.15 * s; this.parts.legs.push(L); bx(b, 0.18, 0.12, 0.3, plate, 0.2 * s, 0.06, 0.0); }
         this.parts.blades = []; for (const s of [-1, 1]) { const A = new THREE.Group(); A.position.set(0.2 * s, 1.4, 0.1); b.add(A); bx(A, 0.05, 0.05, 0.6, plate, 0, -0.1, 0.25).rotation.x = 0.4; bx(A, 0.03, 0.08, 0.5, this.m(0x9ad8e0), 0, -0.3, 0.6).rotation.x = 0.5; this.parts.blades.push(A); }
         break;
       }
@@ -119,17 +119,17 @@ export class Enemy {
     if (this.elite) for (const mm of this.mats) mm.color.lerp(new THREE.Color(0xd8b060), 0.2);
   }
   get alive() { return !this.dead; }
-  setState(s) { this.state = s; this.stateT = 0; }
+  setState(s) { if (this.state === 'blink' && s !== 'blink') { this.intangible = false; this.root.visible = true; this.blinked = false; } this.state = s; this.stateT = 0; }
   update(dt) {
     const g = this.g, pl = g.player, d = this.def; this.t += dt; this.stateT += dt;
     this.flash = Math.max(0, this.flash - dt * 9); this.squash *= Math.exp(-dt * 12);
     this.poise = Math.min(d.poise, this.poise + dt * d.poise * 0.25);
     this.updateStatus(dt); if (this.dead) return;
     const dx = pl.pos.x - this.pos.x, dz = pl.pos.z - this.pos.z, dist = Math.hypot(dx, dz) || 0.001; this.toP = Math.atan2(dz, dx); this.dist = dist;
-    const slow = this.status.chill ? 0.6 : 1; const sdt = dt * slow;
+    const slow = this.status.chill ? 0.6 : 1; const sdt = dt * slow; this.timeScale = slow;
     if (this.state === 'spawn') { const u = Math.min(1, this.stateT / 0.5); this.root.scale.setScalar((0.01 + u * u * 0.99) * (this.boss ? 1.4 : 1.22)); if (u >= 1) this.setState('idle'); this.sync(dt); return; }
-    if (this.state === 'stagger') { this.vel.multiplyScalar(Math.exp(-dt * 6)); this.move(dt); if (this.stateT > 0.45) this.setState('idle'); this.sync(dt); return; }
-    if (this.status.shock && this.status.shock.t > 0.25) { this.vel.multiplyScalar(Math.exp(-dt * 10)); this.move(dt); this.sync(dt); return; }
+    if (this.state === 'stagger') { this.timeScale = 1; this.vel.multiplyScalar(Math.exp(-dt * 6)); this.move(dt); if (this.stateT > 0.45) this.setState('idle'); this.sync(dt); return; }
+    if (this.status.shock && this.status.shock.t > 0.25 && !this.boss) { this.timeScale = 0; this.vel.multiplyScalar(Math.exp(-dt * 10)); this.move(dt); this.sync(dt); return; }
     this.cd -= sdt;
     this.ai(sdt, dx / dist, dz / dist, dist);
     this.vel.multiplyScalar(Math.exp(-dt * 5));
@@ -178,9 +178,9 @@ export class Enemy {
         const want = 6.5; const tx = pl.pos.x - nx * want + -nz * this.strafe * 2.5, tz = pl.pos.z - nz * want + nx * this.strafe * 2.5;
         if (this.state === 'idle' || this.state === 'chase') {
           this.state = 'chase'; this.steer(sdt, tx, tz, d.speed, 5); this.face(this.toP, sdt, 6); if (Math.random() < sdt * 0.3) this.strafe *= -1;
-          if (this.cd <= 0 && dist < 11 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z)) { this.setState('windup'); g.audio.play('telegraph'); }
+          if (this.cd <= 0 && dist < 11 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) && g.claimRanged(this)) { this.setState('windup'); g.audio.play('telegraph'); }
         } else if (this.state === 'windup') { this.vel.multiplyScalar(0.9); this.face(this.toP, sdt, 12); if (this.stateT > 0.5) { this.setState('attack'); this.shots = 0; } }
-        else if (this.state === 'attack') { this.face(this.toP, sdt, 4); if (this.stateT > this.shots * 0.16 && this.shots < 3) { this.shoot(this.facing + (this.shots - 1) * 0.12, 8.5); this.shots++; } if (this.shots >= 3 && this.stateT > 0.5) { this.setState('chase'); this.cd = 1.6 + Math.random(); } }
+        else if (this.state === 'attack') { this.face(this.toP, sdt, 4); if (this.stateT > this.shots * 0.16 && this.shots < 3) { this.shoot(this.facing + (this.shots - 1) * 0.12, 8.5); this.shots++; } if (this.shots >= 3 && this.stateT > 0.5) { this.setState('chase'); this.cd = 1.6 + Math.random(); g.releaseAttack(this); } }
         break;
       }
       case 'warden': {
@@ -190,7 +190,7 @@ export class Enemy {
           else if (dist > 5 && dist < 10 && this.cd <= 0) { this.setState('windup2'); g.audio.play('telegraph'); }
         } else if (this.state === 'windup') { this.vel.multiplyScalar(0.85); this.squash = -0.25 * Math.min(1, this.stateT * 2);
           if (this.stateT > 0.85) { this.setState('attack'); const [sx, sz] = this.slamAt; g.audio.play('slam'); g.shake(0.5); g.fx.ring(sx, sz, [3, 1, 0.3], 2.8, 0.35); g.fx.dust(sx, sz, 14, g.dustCol); for (let i = 0; i < 8; i++) g.fx.chunk(sx, 0.2, sz, [0.3, 0.25, 0.22], 0.14, 4, 2);
-            if (Math.hypot(pl.pos.x - sx, pl.pos.z - sz) < 2.6 + pl.radius) pl.hurt(d.dmg, sx, sz, { melee: true });
+            if (Math.hypot(pl.pos.x - sx, pl.pos.z - sz) < 2.6 + pl.radius) pl.hurt(d.dmg * (0.85 + this.diff * 0.15), sx, sz, { melee: true });
             if (this.elite || this.diff > 2) for (let i = 0; i < 10; i++) this.shoot(i / 10 * Math.PI * 2, 5, { y: 0.4 }); } }
         else if (this.state === 'windup2') { this.vel.multiplyScalar(0.85); this.face(this.toP, sdt, 8); if (this.stateT > 0.6) { this.setState('attack'); for (let i = -2; i <= 2; i++) this.shoot(this.facing + i * 0.2, 7, { r: 0.22, y: 1.2 }); } }
         else if (this.state === 'attack') { if (this.stateT > 0.9) { this.setState('chase'); this.cd = 1.8; g.releaseAttack(this); } }
@@ -198,20 +198,20 @@ export class Enemy {
       }
       case 'spire': {
         this.parts.head.rotation.y += sdt * (this.state === 'attack' ? 3 : 0.6);
-        if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; if (this.cd <= 0 && dist < 14) { this.setState('windup'); g.audio.play('telegraph'); } }
+        if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; if (this.cd <= 0 && dist < 14 && g.claimRanged(this)) { this.setState('windup'); g.audio.play('telegraph'); } }
         else if (this.state === 'windup') { if (this.stateT > 0.6) { this.setState('attack'); this.spin = Math.random() * 6; this.shots = 0; } }
-        else if (this.state === 'attack') { if (this.stateT > this.shots * 0.12) { const arms = 4; for (let i = 0; i < arms; i++) this.shoot(this.spin + i / arms * Math.PI * 2 + this.shots * 0.22, 5.5, { y: 1.6, r: 0.15 }); this.shots++; } if (this.shots > 9) { this.setState('chase'); this.cd = 2.4; } }
+        else if (this.state === 'attack') { if (this.stateT > this.shots * 0.12) { const arms = 4; for (let i = 0; i < arms; i++) this.shoot(this.spin + i / arms * Math.PI * 2 + this.shots * 0.22, 5.5, { y: 1.6, r: 0.15 }); this.shots++; } if (this.shots > 9) { this.setState('chase'); this.cd = 2.4; g.releaseAttack(this); } }
         break;
       }
       case 'wisp': {
         if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; this.steer(sdt, pl.pos.x, pl.pos.z, d.speed, 4); if (dist < 1.6) { this.setState('windup'); this.tg = this.telegraph({ shape: 'circle', x: this.pos.x, z: this.pos.z, r: 2, dur: 0.6, follow: this }); g.audio.play('telegraph'); } }
-        else if (this.state === 'windup') { this.vel.multiplyScalar(0.9); this.flash = (Math.sin(this.stateT * 40) > 0) ? 0.8 : 0; if (this.stateT > 0.6) { this.dead = false; g.explode(this.pos.x, this.pos.z, 2, d.dmg, 'enemy', [3, 1, 0.3]); this.die(true); } }
+        else if (this.state === 'windup') { this.vel.multiplyScalar(0.9); this.flash = (Math.sin(this.stateT * 40) > 0) ? 0.8 : 0; if (this.stateT > 0.6) { this.dead = false; g.explode(this.pos.x, this.pos.z, 2, d.dmg * (0.85 + this.diff * 0.15), 'enemy', [3, 1, 0.3]); this.die(true); } }
         break;
       }
       case 'lurker': { // blinks to flank, then slashes
         if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; this.steer(sdt, pl.pos.x, pl.pos.z, d.speed * 0.7); this.face(this.toP, sdt);
           if (this.cd <= 0 && dist < 9 && g.claimAttack(this)) { this.setState('blink'); this.intangible = true; g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.8, 0.3, 1], 4); g.audio.play('dash'); } }
-        else if (this.state === 'blink') { this.root.visible = this.stateT > 0.35; if (this.stateT > 0.3 && !this.blinked) { this.blinked = true; const a = pl.aimAngle + Math.PI + (Math.random() - 0.5) * 1.2; for (let k = 0; k < 6; k++) { const tx = pl.pos.x + Math.cos(a) * 2, tz = pl.pos.z + Math.sin(a) * 2; if (g.world.walkableAt(tx, tz)) { this.pos.x = tx; this.pos.z = tz; break; } } g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.8, 0.3, 1], 4); }
+        else if (this.state === 'blink') { this.root.visible = this.stateT > 0.35; if (this.stateT > 0.3 && !this.blinked) { this.blinked = true; for (let k = 0; k < 8; k++) { const a = pl.aimAngle + Math.PI + (Math.random() - 0.5) * 1.2 + k * 0.8; const tx = pl.pos.x + Math.cos(a) * 2, tz = pl.pos.z + Math.sin(a) * 2; if (g.world.walkableAt(tx, tz)) { this.pos.x = tx; this.pos.z = tz; break; } } g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.8, 0.3, 1], 4); }
           if (this.stateT > 0.4) { this.intangible = false; this.blinked = false; this.root.visible = true; this.setState('windup'); this.lungeA = this.toP; this.tg = this.telegraph({ shape: 'cone', x: this.pos.x, z: this.pos.z, ang: this.toP, r: 2.2, arc: 1.8, dur: 0.42 }); g.audio.play('telegraph'); } }
         else if (this.state === 'windup') { this.face(this.lungeA, sdt, 20); if (this.stateT > 0.42) { this.setState('attack'); this.vel.set(Math.cos(this.lungeA) * 6, 0, Math.sin(this.lungeA) * 6); g.audio.play('swing'); this.hitDone = false; } }
         else if (this.state === 'attack') { if (!this.hitDone && this.melee(2.0, 1.8, d.dmg)) this.hitDone = true; if (this.stateT > 0.2) this.setState('recover'); }
@@ -220,19 +220,19 @@ export class Enemy {
       }
       case 'siren': { // charged beam line
         const want = 7; if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; this.steer(sdt, pl.pos.x - nx * want, pl.pos.z - nz * want, d.speed, 4); this.face(this.toP, sdt, 4);
-          if (this.cd <= 0 && dist < 12 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z)) { this.setState('windup'); this.beamA = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: this.beamA, len: 14, w: 0.7, dur: 0.9, track: this }); g.audio.play('telegraph'); } }
+          if (this.cd <= 0 && dist < 12 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) && g.claimRanged(this)) { this.setState('windup'); this.beamA = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: this.beamA, len: 14, w: 0.7, dur: 0.9, track: this }); g.audio.play('telegraph'); } }
         else if (this.state === 'windup') { this.vel.multiplyScalar(0.8); if (this.stateT < 0.55) { let dd = Math.atan2(Math.sin(this.toP - this.beamA), Math.cos(this.toP - this.beamA)); this.beamA += dd * Math.min(1, sdt * 3); } this.face(this.beamA, sdt, 20); if (this.tg) { this.tg.ang = this.beamA; this.tg.x = this.pos.x; this.tg.z = this.pos.z; }
           if (this.stateT > 0.9) { this.setState('attack'); g.audio.play('rail'); const len = g.world.raycast(this.pos.x, this.pos.z, Math.cos(this.beamA), Math.sin(this.beamA), 14); g.beamFx(this.pos.x, 1.0, this.pos.z, this.beamA, len, [2.6, 0.5, 3.2]);
             const ex = pl.pos.x - this.pos.x, ez = pl.pos.z - this.pos.z, t = ex * Math.cos(this.beamA) + ez * Math.sin(this.beamA); if (t > 0 && t < len && Math.abs(-ex * Math.sin(this.beamA) + ez * Math.cos(this.beamA)) < 0.35 + pl.radius) pl.hurt(d.dmg, this.pos.x, this.pos.z, { x: this.pos.x, z: this.pos.z }); } }
-        else if (this.state === 'attack') { if (this.stateT > 0.8) { this.setState('chase'); this.cd = 2.2 + Math.random(); } }
+        else if (this.state === 'attack') { if (this.stateT > 0.8) { this.setState('chase'); this.cd = 2.2 + Math.random(); g.releaseAttack(this); } }
         break;
       }
       case 'mortar': { // lobbed artillery with landing telegraphs
         if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; if (dist < 5) this.steer(sdt, this.pos.x - nx * 3, this.pos.z - nz * 3, d.speed, 4); this.face(this.toP, sdt, 3);
-          if (this.cd <= 0 && dist < 15) { this.setState('windup'); this.squash = -0.3; g.audio.play('telegraph'); } }
+          if (this.cd <= 0 && dist < 15 && g.claimRanged(this)) { this.setState('windup'); this.squash = -0.3; g.audio.play('telegraph'); } }
         else if (this.state === 'windup') { if (this.stateT > 0.5) { this.setState('attack'); g.audio.play('slug'); g.fx.smoke(this.pos.x, 1.6, this.pos.z, 5, [0.2, 0.15, 0.15], 4); const n = this.elite ? 5 : 3;
           for (let i = 0; i < n; i++) { const lead = i === 0 ? 0 : 1; const tx = pl.pos.x + pl.vel.x * 0.6 * lead + (Math.random() - 0.5) * (i ? 4 : 0.5), tz = pl.pos.z + pl.vel.z * 0.6 * lead + (Math.random() - 0.5) * (i ? 4 : 0.5); g.lob(this.pos.x, 1.6, this.pos.z, tx, tz, 1.1 + i * 0.15, 1.5, this.def.dmg); } } }
-        else if (this.state === 'attack') { if (this.stateT > 0.6) { this.setState('chase'); this.cd = 2.6 + Math.random(); } }
+        else if (this.state === 'attack') { if (this.stateT > 0.6) { this.setState('chase'); this.cd = 2.6 + Math.random(); g.releaseAttack(this); } }
         break;
       }
       case 'knight': { // shield blocks frontal shots; punish by flanking or heavy stagger
@@ -248,14 +248,14 @@ export class Enemy {
   // damage hook returns multiplier (shields / armour)
   dmgMul(info) {
     let m = this.status.corrode ? 1.25 : 1;
-    if (this.def.shielded && this.state !== 'stagger' && this.state !== 'recover' && info.src !== 'special') { const a = Math.atan2(info.z - this.pos.z, info.x - this.pos.x); const da = Math.atan2(Math.sin(a - this.facing), Math.cos(a - this.facing)); if (Math.abs(da) < 1.1) { m *= info.src === 'heavy' || info.src === 'melee' ? 0.6 : 0.2; this.blocked = true; } else this.blocked = false; }
+    if (this.def.shielded && !info.dot && this.state !== 'stagger' && this.state !== 'recover' && info.src !== 'special') { const ox = info.ox ?? (info.src === 'shot' ? info.x : this.g.player.pos.x), oz = info.oz ?? (info.src === 'shot' ? info.z : this.g.player.pos.z); const a = Math.atan2(oz - this.pos.z, ox - this.pos.x); const da = Math.atan2(Math.sin(a - this.facing), Math.cos(a - this.facing)); if (Math.abs(da) < 1.1) { m *= info.src === 'heavy' || info.src === 'melee' ? 0.6 : 0.2; this.blocked = true; } else this.blocked = false; }
     return m;
   }
   onHit(info) {
     this.flash = 1; this.squash = 0.35;
     const w = this.def.weight; this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
     this.poise -= info.amount * (info.stagger ? 1.6 : 0.6) + (info.stagger || 0) * 15;
-    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } this.g.popText(this.pos.x, this.pos.z, 'STAGGER', '#ffd36a'); }
+    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } this.g.texts.push({ x: this.pos.x, y: 2.9 + this.hover, z: this.pos.z, txt: 'STAGGER', col: '#ffd36a', t: 0, life: 1.0, fixed: true }); }
   }
   applyStatus(s) {
     const st = this.status; const def = STATUS[s];

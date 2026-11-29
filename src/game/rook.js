@@ -1,9 +1,9 @@
 import * as THREE from 'three';
 import { glow } from '../render/materials.js';
-import { GRAD } from '../render/materials.js';
+import { GRAD, DETAIL } from '../render/materials.js';
 // Rook: crimson hood + short cloak, charcoal armour, pale ceramic plates, luminous weapon core.
 // Built from primitives at a scale where 0.045u ~= 1 screen pixel, then animated procedurally.
-const M = (c, e) => { const m = new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD }); if (e) { m.emissive = new THREE.Color(e); } return m; };
+const M = (c, e, k = 'bevel') => { const m = new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(k ? 1.16 : 1), gradientMap: GRAD, map: k ? DETAIL[k] : null }); if (e) { m.emissive = new THREE.Color(e); } return m; };
 function bx(w, h, d, m, x = 0, y = 0, z = 0, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; if (parent) parent.add(o); return o; }
 
 // hood: hexagonal hood that comes to a drooping point behind the head
@@ -21,8 +21,8 @@ export class RookModel {
   constructor() {
     this.root = new THREE.Group();
     this.mats = {
-      armor: M(ARMOR_TINTS.base), armorD: M(0x2a2e38), ceramic: M(ARMOR_TINTS.ceramic), crimson: M(ARMOR_TINTS.crimson), crimsonD: M(ARMOR_TINTS.crimsonD),
-      cloth: M(0x3a2a2a), face: new THREE.MeshBasicMaterial({ color: 0x030304 }), metal: M(0x6a7482), metalD: M(0x30353f), leather: M(0x3a2a1e),
+      armor: M(ARMOR_TINTS.base), armorD: M(0x2a2e38), ceramic: M(ARMOR_TINTS.ceramic), crimson: M(ARMOR_TINTS.crimson, 0, null), crimsonD: M(ARMOR_TINTS.crimsonD, 0, null),
+      cloth: M(0x3a2a2a), face: new THREE.MeshBasicMaterial({ color: 0x030304 }), metal: M(0x6a7482, 0, 'plate'), metalD: M(0x30353f, 0, 'plate'), leather: M(0x3a2a1e),
     };
     this.mats.crimson.userData.baseEm = [0.16, 0.0, 0.02]; this.mats.crimsonD.userData.baseEm = [0.07, 0.0, 0.01];
     this.allMats = Object.values(this.mats);
@@ -49,15 +49,16 @@ export class RookModel {
     // Ash Core: glowing reactor in the sternum (molten orange)
     this.coreMat = glow(0xff8a2a, 3.2); this.core = bx(0.08, 0.08, 0.04, this.coreMat, 0, 0.28, 0.14, this.torso); this.core.castShadow = false;
     // pauldrons
-    for (const s of [-1, 1]) { const p = bx(0.16, 0.1, 0.2, m.ceramic, 0.21 * s, 0.43, 0, this.torso); p.rotation.z = -0.3 * s; bx(0.17, 0.04, 0.21, m.crimsonD, 0.215 * s, 0.38, 0, this.torso).rotation.z = -0.3 * s; }
+    for (const s of [-1, 1]) { const p = bx(0.2, 0.13, 0.24, m.ceramic, 0.22 * s, 0.45, 0, this.torso); p.rotation.z = -0.3 * s; bx(0.17, 0.04, 0.21, m.crimsonD, 0.215 * s, 0.38, 0, this.torso).rotation.z = -0.3 * s; }
     // head + hood
     this.head = new THREE.Group(); this.head.position.set(0, 0.5, 0); this.torso.add(this.head);
     bx(0.17, 0.18, 0.17, m.face, 0, 0.11, 0.02, this.head);
-    this.visorMat = glow(0x5ce6ff, 2.2); bx(0.1, 0.025, 0.02, this.visorMat, 0, 0.12, 0.11, this.head).castShadow = false; // visor slit
+    this.visorMat = glow(0x5ce6ff, 3.0); bx(0.13, 0.04, 0.03, this.visorMat, 0, 0.12, 0.12, this.head).castShadow = false; // visor slit (2px glint)
     const hood = new THREE.Mesh(hoodGeo(), m.crimson); hood.position.set(0, 0.2, -0.02); hood.castShadow = true; this.head.add(hood); this.hood = hood;
     const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 4, 8), m.crimsonD); hoodRim.position.set(0, 0.11, 0.1); hoodRim.scale.set(1, 1.15, 0.6); this.head.add(hoodRim);
     // mantle around shoulders
     const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.16, 7), m.crimson); mantle.position.set(0, 0.44, -0.01); mantle.castShadow = true; this.torso.add(mantle);
+    const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.31, 0.035, 7), m.armorD); band.position.set(0, 0.36, -0.01); this.torso.add(band); // dark band separates mantle from cloak
     // short cloak: 3 chained segments behind (sways with motion)
     this.cloak = [];
     let parent = this.torso; let y = 0.42;

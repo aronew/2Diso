@@ -1,7 +1,7 @@
 import * as THREE from 'three';
 import { World, T } from './world.js';
 import { makeProp } from '../render/props.js';
-import { glow, toon } from '../render/materials.js';
+import { glow, toon, toonD } from '../render/materials.js';
 import { RNG } from '../core/rng.js';
 import { markCharacter } from '../render/pipeline.js';
 import { PAL } from '../data/palettes.js';
@@ -51,7 +51,7 @@ function placeProp(game, lv, p, rng) {
 }
 
 function npcModel(colors) {
-  const g = new THREE.Group(); const m = (c) => toon(c);
+  const g = new THREE.Group(); const m = (c) => toonD(c, 'bevel');
   const b = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
   for (const s of [-1, 1]) b(0.13, 0.6, 0.15, m(colors.legs), 0.1 * s, 0.3, 0);
   b(0.36, 0.46, 0.24, m(colors.body), 0, 0.85, 0); b(0.38, 0.12, 0.26, m(colors.trim), 0, 0.66, 0);
@@ -98,13 +98,13 @@ function placeInteractable(game, lv, p, rng) {
 }
 
 export function buildDropship(g, pal) { // "Cinderwing" drop-shuttle: cockpit canopy, swept wings, twin nacelles, landing gear, ramp
-  const hull = toon(0x6a7280), hullD = toon(0x3a404c), dark = toon(0x1e222a), plate = toon(0xd8d0bc), ochre = toon(0xb8862a);
+  const hull = toonD(0x484e5a), hullD = toonD(0x2c313a), dark = toonD(0x1a1d24), plate = toonD(0x9a9488), ochre = toon(0xc8a060);
   const b = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
   // fuselage (tapered via stacked boxes)
   b(1.7, 0.9, 2.6, hull, 0, 1.15, -0.2); b(1.4, 0.7, 1.0, hull, 0, 1.15, 1.45); b(1.0, 0.5, 0.6, hullD, 0, 1.1, 2.2);
-  b(1.75, 0.12, 2.65, plate, 0, 1.62, -0.2); b(0.5, 0.1, 2.0, ochre, 0, 1.69, -0.3); // spine stripe
+  b(1.75, 0.12, 2.65, hullD, 0, 1.62, -0.2); b(0.18, 0.04, 2.4, ochre, 0.5, 1.69, -0.3); b(0.18, 0.04, 2.4, ochre, -0.5, 1.69, -0.3); // cream racing stripes only
   // cockpit canopy
-  const can = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.4, 0.9), glow(0x5ce6ff, 1.3)); can.position.set(0, 1.5, 1.55); can.rotation.x = -0.35; g.add(can); b(1.0, 0.08, 0.95, dark, 0, 1.72, 1.45, -0.35);
+  const can = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.32, 0.75), glow(0x5ce6ff, 1.1)); can.position.set(0, 1.5, 1.55); can.rotation.x = -0.35; g.add(can); for (const sx of [-0.44, 0, 0.44]) b(0.08, 0.38, 0.8, dark, sx, 1.52, 1.55, -0.35); // canopy frame b(1.0, 0.08, 0.95, dark, 0, 1.72, 1.45, -0.35);
   // wings with panel stripes
   for (const s of [-1, 1]) { b(1.9, 0.14, 1.3, hullD, 1.7 * s, 1.15, -0.5, 0, 0.15 * s, -0.06 * s); b(1.6, 0.03, 0.18, ochre, 1.8 * s, 1.24, -0.2, 0, 0.15 * s, -0.06 * s); b(0.5, 0.03, 0.12, plate, 2.4 * s, 1.24, -0.85, 0, 0.15 * s);
     // nacelles
@@ -157,6 +157,8 @@ function addUnderlay(game, lv, planet, W, H) {
         vec3 crust = mix(vec3(0.05, 0.035, 0.035), vec3(0.11, 0.06, 0.05), c.y) * (0.85 + 0.15 * step(0.5, fract(c.y * 7.)));
         float plate = crack * step(0.25, c.y); // some cells are open molten pools
         vec3 col = mix(molten, crust, plate);
+        float rim = step(0.3, c.x) * step(c.x, 0.36) * step(0.25, c.y); col = mix(col, vec3(0.012, 0.008, 0.01), rim); // 1px dark crack edge
+        col += vec3(0.35, 0.12, 0.04) * step(0.36, c.x) * step(c.x, 0.4) * step(0.25, c.y); // hot lip
         float ember = step(0.9985, h(floor(vW.xz * 8.) + floor(uT * 4.))) * (1. - plate);
         gl_FragColor = vec4(col + vec3(2.5, 1.6, 0.6) * ember, 1.); }` });
   } else {
@@ -264,7 +266,13 @@ export function buildHubLevel(game, save) {
   const paint = (x0, z0, w, h, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon(col)); m.rotation.x = -Math.PI / 2; m.position.set(x0 + w / 2, 0.006, z0 + h / 2); m.receiveShadow = true; game.scene.add(m); lv.props.push(m); };
   paint(27, 33.4, 10, 0.12, 0xb8862a); paint(27, 40.5, 10, 0.12, 0xb8862a); paint(27, 33.4, 0.12, 7.2, 0xb8862a); paint(36.9, 33.4, 0.12, 7.2, 0xb8862a);
   for (let i = 0; i < 6; i++) paint(26 + i * 2.2, 41.9, 1.0, 0.3, i % 2 ? 0x2a2a2a : 0xc8902a);
-  paint(31.4, 9, 0.1, 18, 0x3a5a6a); paint(32.5, 9, 0.1, 18, 0x3a5a6a); paint(18, 17.4, 26, 0.1, 0x3a5a6a);
+  // worn walkway paint: dashed 2-3px off-white strokes that stop short of walls and props
+  for (let z = 12.2; z < 25; z += 1.6) { paint(30.6, z, 0.09, 0.9, 0x9a968a); paint(33.3, z, 0.09, 0.9, 0x9a968a); }
+  for (let x = 19; x < 21; x += 1.6) paint(x, 17.2, 0.9, 0.09, 0x9a968a); for (let x = 43.2; x < 45; x += 1.6) paint(x, 17.2, 0.9, 0.09, 0x9a968a);
+  // deck clutter: hoses, toolboxes, fuel drums, oil puddles
+  for (const [kind, x, z, rot] of [['cables', 24.5, 36.5, 0.4], ['cables', 39.5, 30.5, 1.2], ['barrel', 24.5, 29.5], ['barrel', 25.3, 29.8], ['crate', 38.5, 41.5], ['crate', 6.5, 22.5], ['barrel', 47.5, 13.5], ['cables', 50.5, 22.5, 0.2], ['crate', 15.5, 27.5], ['cables', 8.5, 36.5, 2.0], ['rubble', 59.5, 24.5], ['crate', 45.5, 34.5]]) R(kind, x, z, rot);
+  const puddle = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), toon(0x0c1016)); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(x, 0.007, z); game.scene.add(m); lv.props.push(m); };
+  puddle(26.5, 38.5, 0.7); puddle(37.5, 31.5, 0.5); puddle(54.5, 21.5, 0.6); puddle(8.5, 20.5, 0.5);
   lv.spawn = { x: 32, z: 30 };
   lv.planetView = true;
   lv.areas = [['BRIDGE', 20, 1, 24, 10], ['MESS HALL', 21, 11, 22, 15], ['FORGE & ARMORY', 2, 12, 18, 12], ['ENGINEERING', 44, 12, 18, 12], ['MEDBAY', 2, 26, 18, 12], ['CREW QUARTERS', 44, 26, 18, 12], ['HANGAR', 20, 27, 24, 17]];

@@ -199,12 +199,18 @@ export function spawnPoints(d, r, n, rng = null, avoid = null) {
 // encounter composition by planet + depth (budget system)
 export const ENEMY_COST = { scrapper: 2, drone: 2, warden: 6, spire: 4, wisp: 1, lurker: 3, siren: 4, mortar: 4, knight: 5 };
 export const PLANET_POOL = { kharon: ['scrapper', 'drone', 'wisp', 'warden', 'spire'], thessa: ['lurker', 'drone', 'siren', 'spire', 'scrapper'], marrow: ['knight', 'mortar', 'wisp', 'scrapper', 'warden'] };
+export const RANGED = new Set(['drone', 'spire', 'siren', 'mortar']);
 export function composeWaves(rng, planet, depth, type, tier = 0) {
-  const pool = PLANET_POOL[planet]; const waves = []; const nW = type === 'elite' ? 2 : depth < 2 ? 1 : rng.int(2, 3);
+  const pool = PLANET_POOL[planet]; const waves = []; const nW = type === 'elite' ? 2 : depth < 2 ? 1 : depth < 4 ? rng.int(1, 2) : rng.int(2, 3);
+  const melee = pool.filter((e) => !RANGED.has(e)), ranged = pool.filter((e) => RANGED.has(e));
   for (let w = 0; w < nW; w++) {
-    let budget = 5 + depth * 1.6 + tier * 3 + w * 2; const wave = []; const avail = pool.filter((e) => ENEMY_COST[e] <= budget * 0.7 || e === pool[0]);
-    // ensure each wave mixes melee pressure + ranged denial (interesting decisions)
-    while (budget > 0 && wave.length < 9) { const e = rng.weighted(avail, (k) => (k === pool[0] ? 3 : 2) / ENEMY_COST[k]); wave.push({ type: e, elite: type === 'elite' && w === nW - 1 && wave.length === 0 }); budget -= ENEMY_COST[e]; }
+    // smooth curve: total budget grows ~linearly with depth; split across waves so rooms escalate without a cliff
+    let budget = (7 + depth * 2.1 + tier * 3) / Math.sqrt(nW) + w * 1.5; const wave = [];
+    const take = (list) => { const avail = list.filter((e) => ENEMY_COST[e] <= Math.max(2, budget)); if (!avail.length) return false; const e = rng.weighted(avail, (k) => 2 / ENEMY_COST[k]); wave.push({ type: e, elite: false }); budget -= ENEMY_COST[e]; return true; };
+    // role quotas: every wave mixes melee pressure with ranged denial; ranged capped at ~40%
+    take(melee); if (ranged.length) take(ranged);
+    while (budget > 0 && wave.length < 9) { const rangedShare = wave.filter((x) => RANGED.has(x.type)).length / wave.length; if (!take(rangedShare >= 0.4 ? melee : rng.chance(0.5) ? melee : ranged)) break; }
+    if (type === 'elite' && w === nW - 1) { const heavy = pool.filter((e) => ENEMY_COST[e] >= 3); wave.unshift({ type: rng.pick(heavy), elite: true }); }
     waves.push(wave);
   }
   return waves;
