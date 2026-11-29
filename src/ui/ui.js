@@ -272,6 +272,10 @@ export class GameUI {
       this.bar(bx0, by + 13, bw * intro, 6, b.hp / b.maxHp, b.invulnerable ? '#888' : (Math.sin(this.t * 30) > 0 && b.flash > 0.3 ? '#ffd8a0' : '#e8762a'), '#201008', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), by + 11, 1, 10);
       if (b.phasing) f.draw(x, 'PHASE-SHIFTING', bx0 + bw, by, Math.sin(this.t * 12) > 0 ? UI.violet : UI.ink, 1, 'right');
       if (b.phase === 2) f.draw(x, 'PHASE II', bx0 + bw, by + 22, UI.orange, 1, 'right'); }
+    // --- offscreen enemy indicators (edge chevrons)
+    if (g.mode === 'run' || g.mode === 'lab') for (const e of g.enemies) { if (e.dead) continue; const s = g.iso.toScreen(new THREE.Vector3(e.pos.x, 0.8, e.pos.z)); if (s.x > 0 && s.x < W && s.y > 0 && s.y < H) continue;
+      const cx = W / 2, cy = H / 2, dx = s.x - cx, dy = s.y - cy, k = Math.min((W / 2 - 14) / Math.abs(dx || 1e-3), (H / 2 - 14) / Math.abs(dy || 1e-3)); const ex = cx + dx * k, ey = cy + dy * k; const a = Math.atan2(dy, dx);
+      x.fillStyle = '#000'; x.fillRect(Math.round(ex) - 2, Math.round(ey) - 2, 5, 5); x.fillStyle = e.boss ? UI.orange : e.elite ? UI.gold : '#ff6a3a'; x.fillRect(Math.round(ex) - 1, Math.round(ey) - 1, 3, 3); x.fillRect(Math.round(ex + Math.cos(a) * 3), Math.round(ey + Math.sin(a) * 3), 1, 1); }
     // --- interaction prompt
     const it = g.nearInteract; if (it && !this.menu) { const s = g.iso.toScreen(new THREE.Vector3(it.x, 2.2, it.z)); const label = it.label || it.kind; const tw = f.width(label) + 24; const px = Math.round(Math.max(4, Math.min(W - tw - 4, s.x - tw / 2))), py = Math.round(s.y - 14 + Math.sin(this.t * 4));
       this.panel(px, py, tw, 13); x.fillStyle = UI.cyan; x.fillRect(px + 3, py + 3, 8, 7); f.draw(x, 'E', px + 5, py + 3, '#000', 1, 'left', null); f.draw(x, label, px + 15, py + 3, UI.ink); }

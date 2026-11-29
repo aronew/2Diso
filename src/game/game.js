@@ -30,7 +30,7 @@ export class Game {
     this.mode = 'title'; this.level = null; this.run = null; this.attackTokens = new Set(); this.showReticle = true; this.godMode = false;
     this.heroLightCol = new THREE.Color(1.0, 0.78, 0.6); this.dustCol = [0.3, 0.28, 0.26]; this.camLead = new THREE.Vector3(); this.arenaCenter = new THREE.Vector3();
     this.ui = null; // set by main
-    this.events.on('perfectVent', () => { if (this.run?.mods.backdraft) { const p = this.player.pos; this.explode(p.x, p.z, 3.2, 40, 'player', [3, 1.2, 0.3]); for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 3.5) e.applyStatus('burn'); } });
+    this.events.on('perfectVent', () => { if (this.run?.mods.capacitor) { const p = this.player; p.dashCharges = Math.min(TUNING.dashCharges, p.dashCharges + 1); for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - p.pos.x, e.pos.z - p.pos.z) < 4) e.applyStatus('shock'); } if (this.run?.mods.backdraft) { const p = this.player.pos; this.explode(p.x, p.z, 3.2, 40, 'player', [3, 1.2, 0.3]); for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - p.x, e.pos.z - p.z) < 3.5) e.applyStatus('burn'); } });
     this.applySettings();
     // persistent scene lighting
     this.hemi = new THREE.HemisphereLight(0x2a3a5c, 0x0a0c12, 0.9); this.scene.add(this.hemi);
@@ -188,11 +188,12 @@ export class Game {
     e.hp -= amt; if (!info.dot) e.onHit(info);
     if (this.mode === 'lab') { (this.dpsLog ||= []).push([this.time, amt]); }
     if (info.status) for (const s of info.status) { if (r?.plasma && s === 'shock' && e.status.burn) { this.explode(e.pos.x, e.pos.z, 1.8, 20, 'player', [2, 1.5, 3]); } e.applyStatus(s); }
+    if (r?.ricochet && info.crit && info.src === 'shot' && !info.ricochet) { let best = null, bd = 5; for (const o of this.enemies) { if (o === e || o.dead) continue; const d = Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z); if (d < bd) { bd = d; best = o; } } if (best) { this.arcFx(e.pos, best.pos); const tg = best; this.after(0.05, () => !tg.dead && this.damage(tg, { amount: amt * 0.5, src: 'shot', ricochet: true, x: tg.pos.x, z: tg.pos.z, col: info.col })); } }
     if (!info.dot) {
       const big = info.src === 'heavy' || info.src === 'melee' || info.src === 'special';
       if (!info.quiet || Math.random() < 0.15) this.audio.play(info.crit ? 'crit' : e.blocked ? 'shieldHit' : 'hit');
       const c = info.col || [1, 1, 1]; const L0 = Math.hypot(e.pos.x - (info.x ?? e.pos.x), e.pos.z - (info.z ?? e.pos.z)) || 1; const sx = e.pos.x + ((info.x ?? e.pos.x) - e.pos.x) / L0 * e.radius, sz = e.pos.z + ((info.z ?? e.pos.z) - e.pos.z) / L0 * e.radius; this.fx.sparks(sx, 0.7 + e.hover * 0.8, sz, big ? 6 : info.crit ? 4 : 2, [c[0] / 4, c[1] / 4, c[2] / 4], big ? 5 : 3, Math.atan2(sz - e.pos.z, sx - e.pos.x), 1.4);
-      if (big) this.hitstop(info.src === 'heavy' ? 0.06 : 0.04); else if (info.crit) this.hitstop(0.02);
+      if (big) this.hitstop(info.src === 'heavy' ? 0.06 : 0.04); else if (info.crit) this.hitstop(0.025); else if (info.src === 'shot' && this.time - (e.lastLightHit || -1) > 0.25) { this.hitstop(0.012); e.lastLightHit = this.time; e.squash = 0.45; }
       this.addAsh(info.src === 'melee' ? 3 : 0.6 * (amt / 10));
     }
     if (this.save.settings.dmgNumbers) this.dmgNumber(e, amt, info.crit, info.dot);
@@ -245,7 +246,7 @@ export class Game {
   }
   spawnMine(x, z, vx, vz, dmg) { while (this.mines.length >= 2) { const o = this.mines.shift(); this.scene.remove(o.mesh); } const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), glow(0xb48cff, 3)); m.position.set(x, 0.6, z); this.scene.add(m); this.mines.push({ x, z, vx, vz, dmg, t: 0, mesh: m, tick: 0 }); }
   beamFx(x, y, z, a, len, col, cont = false) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(len, 0.14, 0.14), glow(new THREE.Color(col[0] / 3, col[1] / 3, col[2] / 3), 3.2, { transparent: true, opacity: 1, additive: true })); m.position.set(x + Math.cos(a) * len / 2, y, z + Math.sin(a) * len / 2); m.rotation.y = -a; m.layers.set(1); this.scene.add(m);
+    this.beamGeo ||= new THREE.BoxGeometry(1, 0.14, 0.14); const m = new THREE.Mesh(this.beamGeo, glow(new THREE.Color(col[0] / 3, col[1] / 3, col[2] / 3), 3.2, { transparent: true, opacity: 1, additive: true })); m.scale.x = len; m.position.set(x + Math.cos(a) * len / 2, y, z + Math.sin(a) * len / 2); m.rotation.y = -a; m.layers.set(1); this.scene.add(m);
     this.beams.push({ mesh: m, t: 0, life: cont ? 0.04 : 0.25 }); if (!cont) { this.shake(0.3); for (let t = 0; t < len; t += 0.4) this.fx.p({ x: x + Math.cos(a) * t, y, z: z + Math.sin(a) * t, vy: Math.random(), life: 0.4, size: 2, c0: [col[0], col[1], col[2], 1], c1: [col[0] * 0.2, 0, col[2] * 0.2, 0] }); }
     this.lights.push(x + Math.cos(a) * len / 2, y, z + Math.sin(a) * len / 2, new THREE.Color(col[0] / 3, col[1] / 3, col[2] / 3), 4, len / 1.5);
   }
@@ -269,6 +270,7 @@ export class Game {
     if (this.run) { this.run.kills++; const d = e.def; this.dropAsh(e.pos.x, e.pos.z, Math.round(d.ash * lm)); this.dropScrap(e.pos.x, e.pos.z, Math.round(d.scrap * lm)); if (Math.random() < 0.09 || e.elite) this.addPickup('health', e.pos.x, e.pos.z, e.elite ? 25 : 12);
       if (this.run.mods.pyre && e.status.burn) this.explode(e.pos.x, e.pos.z, 2, 25, 'player'); }
     if (!e.boss) this.hitstop(e.elite ? 0.12 : 0.045); else { for (const o of this.enemies) if (o !== e && !o.dead) o.die(true); this.slowmo(2, 0.2); this.hitstop(0.3); this.flash(0.6, '#ffffff'); this.shake(1); for (let i = 0; i < 6; i++) this.after(i * 0.18, () => this.fx.explosion(e.pos.x + (Math.random() - 0.5) * 3, 1, e.pos.z + (Math.random() - 0.5) * 3, 1.5)); }
+    if (this.run?.mods.killRush) { this.player.rushUntil = this.time + 2; this.player.dashCharges = TUNING.dashCharges; }
     this.events.emit('enemyKilled', e);
   }
   flowDir(x, z) { // follow BFS distance field toward player
@@ -331,7 +333,7 @@ export class Game {
     if (this.run?.mods.relayDash && pl.dashing && !pl.relayUsed && this.time > (pl.relayCd || 0)) for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < e.radius + 0.5) { pl.relayUsed = true; pl.relayCd = this.time + 0.7; pl.dashCharges = Math.min(TUNING.dashCharges, pl.dashCharges + 1); this.popText(pl.pos.x, pl.pos.z, 'RELAY', '#5ce6ff'); break; }
     if (this.run?.mods.staticDash && pl.dashing) for (const e of this.enemies) if (!e.dead && !e.status.shock && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < 1.4) e.applyStatus('shock');
     for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x, 0.65, s.follow.pos.z); s.mesh.material.opacity = 0.9 * (1 - u); s.mesh.scale.x = s.mesh.scale.y = 0.85 + u * 0.3; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); this.slashes.splice(i, 1); } }
-    for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.geometry.dispose(); this.beams.splice(i, 1); } }
+    for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); } }
     // barrels can be shot
     if (this.level) for (const it of this.level.interact) if (it.kind === 'barrel' && !it.used) for (const p of this.proj.list) if (p.team === 'player' && Math.hypot(p.x - it.x, p.z - it.z) < 0.5) { this.detonateBarrel(it); p.t = 99; }
     // environmental emitters

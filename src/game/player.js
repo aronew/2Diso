@@ -111,7 +111,7 @@ export class Player {
     this.animate(dt, input);
   }
   locomote(dt, wv, mag, mul) {
-    const T = TUNING; const tx = wv.x * T.speed * mul * mag / (Math.hypot(wv.x, wv.z) || 1), tz = wv.z * T.speed * mul * mag / (Math.hypot(wv.x, wv.z) || 1);
+    const T = TUNING; mul *= this.rushUntil > this.g.time ? 1 + (this.g.run?.mods.killRush || 0) : 1; const tx = wv.x * T.speed * mul * mag / (Math.hypot(wv.x, wv.z) || 1), tz = wv.z * T.speed * mul * mag / (Math.hypot(wv.x, wv.z) || 1);
     const k = mag > 0.1 ? T.accel : T.decel; const dx = tx - this.vel.x, dz = tz - this.vel.z, d = Math.hypot(dx, dz), step = k * dt;
     if (d <= step) { this.vel.x = tx; this.vel.z = tz; } else { this.vel.x += dx / d * step; this.vel.z += dz / d * step; }
     this.slide(dt);
@@ -182,7 +182,7 @@ export class Player {
     this.model.recoil = 1.4; this.vel.x -= dx * 5; this.vel.z -= dz * 5;
     this.heat += 0.4 * st.heatMul; this.heavyLock = 0.3; this.fireCd = Math.max(this.fireCd, 0.25);
     if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; this.overheatTotal = OVERHEAT; g.audio.play('overheat'); }
-    const kind = this.weapon.kind; g.events.emit('heavy', kind);
+    const kind = this.weapon.kind; g.events.emit('heavy', kind); if (g.run?.mods.heavyFire) g.after(0.25, () => { const fx = this.pos.x + dx * 3, fz = this.pos.z + dz * 3; if (g.world.walkableAt(fx, fz)) g.fires.push({ x: fx, z: fz, life: 3, t: 0, tick: 0, friendly: true }); });
     if (kind === 'carbine') { // instant piercing rail
       const len = g.world.raycast(m.x, m.z, dx, dz, 18); g.audio.play('rail'); g.shake(0.35, a); g.hitstop(0.04);
       for (let t = 0; t < len; t += 0.12) g.fx.p({ x: m.x + dx * t, y: m.y, z: m.z + dz * t, life: 0.35, size: 3, size1: 1, c0: [2, 4, 5, 1], c1: [0.2, 0.8, 1.4, 0], drag: 0 });

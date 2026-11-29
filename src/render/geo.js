@@ -6,10 +6,10 @@ const cache = new Map();
 export function cbox(w, h, d) {
   const m = Math.min(w, h, d); if (m < 0.07) return boxCached(w, h, d);
   const r = Math.min(0.045, m * 0.22); const k = `${w.toFixed(3)}|${h.toFixed(3)}|${d.toFixed(3)}`;
-  if (!cache.has(k)) cache.set(k, new RoundedBoxGeometry(w, h, d, 1, r)); return cache.get(k);
+  if (!cache.has(k)) { const gm = new RoundedBoxGeometry(w, h, d, 1, r); gm.userData.shared = true; cache.set(k, gm); } return cache.get(k);
 }
 const bcache = new Map();
-function boxCached(w, h, d) { const k = `${w}|${h}|${d}`; if (!bcache.has(k)) bcache.set(k, new THREE.BoxGeometry(w, h, d)); return bcache.get(k); }
+function boxCached(w, h, d) { const k = `${w}|${h}|${d}`; if (!bcache.has(k)) { const gm = new THREE.BoxGeometry(w, h, d); gm.userData.shared = true; bcache.set(k, gm); } return bcache.get(k); }
 // tapered block: a box whose top face is scaled (for limbs, crowns, pauldron lames)
 export function taper(w, h, d, top = 0.7, topD = top) {
   const g = new THREE.BoxGeometry(w, h, d); const p = g.attributes.position;

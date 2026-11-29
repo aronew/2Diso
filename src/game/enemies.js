@@ -311,5 +311,5 @@ export class Enemy {
     g.lights.push(this.pos.x, 1, this.pos.z, 0xff8a3a, 6, 6);
     this.remove(); g.onEnemyDeath(this, silent);
   }
-  remove() { this.g.scene.remove(this.root, this.shadow); if (this.eliteRing) this.g.scene.remove(this.eliteRing); }
+  remove() { this.g.scene.remove(this.root, this.shadow); if (this.eliteRing) this.g.scene.remove(this.eliteRing); this.root.traverse((o) => { if (o.geometry && !o.geometry.userData.shared) o.geometry.dispose(); }); this.shadow.geometry.dispose(); for (const m of this.mats) m.dispose(); }
 }
