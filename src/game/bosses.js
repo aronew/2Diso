@@ -3,9 +3,9 @@ import { Enemy, ENEMY_DEFS } from './enemies.js';
 import { glow, GRAD } from '../render/materials.js';
 // Bosses: learnable attack sequences, phase transitions with invulnerable roar + arena change.
 Object.assign(ENEMY_DEFS, {
-  sexton: { name: 'SEXTON, THE BELL ENGINE', hp: 1400, speed: 2.2, radius: 1.3, poise: 400, weight: 0.95, dmg: 18, ash: 40, scrap: 60, boss: true },
-  archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.1, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
-  foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.2, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
+  sexton: { name: 'SEXTON, THE BELL ENGINE', hp: 1400, speed: 2.2, radius: 1.75, poise: 400, weight: 0.95, dmg: 18, ash: 40, scrap: 60, boss: true },
+  archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.5, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
+  foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.6, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
 });
 const tm = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
@@ -21,8 +21,8 @@ export class Boss extends Enemy {
       const b = new THREE.Group(); r.add(b); P.body = b;
       // bell: lathe profile
       const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.55 + Math.pow(t, 2.2) * 1.05 + (t > 0.9 ? 0.12 : 0), 3.2 - t * 2.6)); }
-      const bellTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#9a7442'; x.fillRect(0, 0, 64, 32);
-        for (let i = 0; i < 260; i++) { const px = Math.random() * 64 | 0, py = Math.random() * 32 | 0; x.fillStyle = ['#7a5430', '#b08a52', '#5a3a22', '#4a6a5a'][i % 4]; x.fillRect(px, py, 1, 1 + (i % 3)); }
+      const bellTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#6e5232'; x.fillRect(0, 0, 64, 32);
+        for (let i = 0; i < 260; i++) { const px = Math.random() * 64 | 0, py = Math.random() * 32 | 0; x.fillStyle = ['#5a3e24', '#8a6a40', '#3e2a18', '#3a5a4e'][i % 4]; x.fillRect(px, py, 1, 1 + (i % 3)); }
         for (let i = 0; i < 14; i++) { const px = Math.random() * 64 | 0; x.fillStyle = 'rgba(70,40,20,0.8)'; x.fillRect(px, 0, 1, 6 + Math.random() * 20); x.fillStyle = 'rgba(70,110,90,0.6)'; x.fillRect(px + 1, 4, 1, 4 + Math.random() * 8); }
         x.fillStyle = '#3a2614'; for (const y of [5, 13, 24]) x.fillRect(0, y, 64, 1); x.fillStyle = '#d8b878'; for (const y of [6, 14, 25]) x.fillRect(0, y, 64, 1);
         const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; })();
@@ -44,17 +44,32 @@ export class Boss extends Enemy {
       bx(b, 0.5, 0.14, 0.1, this.eyeMat, 0, 0.35, 0.78).castShadow = false; mesh(b, new THREE.IcosahedronGeometry(0.3, 0), this.coreMat, 0, -0.4, 0.55).castShadow = false;
       P.tomes = []; for (let i = 0; i < 6; i++) { const t = new THREE.Group(); b.add(t); bx(t, 0.5, 0.7, 0.1, plate, 0, 0, 0); bx(t, 0.36, 0.06, 0.11, glow(0x5ce6ff, 2), 0, 0.1, 0).castShadow = false; P.tomes.push(t); }
       for (let i = 0; i < 5; i++) { const c = bx(b, 0.06, 1.4 + i * 0.2, 0.06, dark, (i - 2) * 0.25, -1.4 - i * 0.05, -0.2); c.rotation.z = (i - 2) * 0.1; }
-    } else {
+    } else { // VARGAS: crowned forge-sovereign, furnace chest, asymmetric hammer arm
       this.eyeMat = glow(0xffb02a, 3); this.coreMat = glow(0xff7a2a, 3);
+      const iron = this.m(0x3a3a44), ironL = this.m(0x5a5a66), brassL = this.m(0xc8a060), bronze = this.m(0x8a6034);
       const b = new THREE.Group(); r.add(b); P.body = b;
-      for (const s of [-1, 1]) { bx(b, 0.45, 1.2, 0.5, dark, 0.35 * s, 0.6, 0); bx(b, 0.5, 0.3, 0.6, plate, 0.35 * s, 0.2, 0.05); }
-      bx(b, 1.5, 1.2, 0.9, body, 0, 1.8, 0); bx(b, 1.2, 0.7, 0.1, plate, 0, 1.9, 0.46); bx(b, 0.34, 0.34, 0.06, this.coreMat, 0, 1.75, 0.52).castShadow = false;
-      bx(b, 0.6, 0.55, 0.55, dark, 0, 2.7, 0.05); bx(b, 0.8, 0.12, 0.6, brass, 0, 3.0, 0); for (let i = 0; i < 5; i++) bx(b, 0.1, 0.35, 0.1, brass, -0.3 + i * 0.15, 3.2, 0);
-      bx(b, 0.4, 0.06, 0.04, this.eyeMat, 0, 2.72, 0.33).castShadow = false;
-      for (const s of [-1, 1]) bx(b, 0.7, 0.45, 0.8, plate, 0.95 * s, 2.3, 0);
-      const A = new THREE.Group(); A.position.set(1.0, 2.0, 0); b.add(A); bx(A, 0.35, 1.0, 0.35, body, 0, -0.5, 0); P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
-      bx(P.hammer, 0.15, 0.15, 2.2, dark, 0, 0, 0.9); bx(P.hammer, 0.8, 0.7, 0.7, brass, 0, 0, 2.0); bx(P.hammer, 0.82, 0.2, 0.72, this.coreMat, 0, 0, 2.0).castShadow = false; P.arm = A;
-      const A2 = new THREE.Group(); A2.position.set(-1.0, 2.0, 0); b.add(A2); bx(A2, 0.35, 1.0, 0.35, body, 0, -0.5, 0); bx(A2, 0.45, 0.45, 0.45, plate, 0, -1.0, 0.1); P.arm2 = A2;
+      // legs: armoured greaves with knee plates
+      for (const s of [-1, 1]) { bx(b, 0.42, 0.9, 0.48, iron, 0.38 * s, 0.45, 0); bx(b, 0.5, 0.35, 0.56, brassL, 0.38 * s, 0.95, 0.04); bx(b, 0.55, 0.18, 0.7, dark, 0.38 * s, 0.09, 0.08); }
+      bx(b, 1.1, 0.4, 0.7, dark, 0, 1.25, 0); // waist
+      // torso: tapered, bevelled plates
+      bx(b, 1.6, 1.0, 1.0, iron, 0, 1.95, 0); bx(b, 1.3, 0.5, 0.2, ironL, 0, 2.3, 0.45); bx(b, 1.7, 0.12, 1.04, brassL, 0, 2.48, 0); bx(b, 1.7, 0.1, 1.04, brassL, 0, 1.45, 0);
+      // furnace chest grille
+      bx(b, 0.8, 0.6, 0.12, dark, 0, 1.85, 0.5); for (let i = 0; i < 4; i++) bx(b, 0.08, 0.5, 0.06, ironL, -0.27 + i * 0.18, 1.85, 0.58);
+      bx(b, 0.7, 0.5, 0.04, this.coreMat, 0, 1.85, 0.54).castShadow = false;
+      // head + crown
+      bx(b, 0.62, 0.5, 0.58, dark, 0, 2.78, 0.1); bx(b, 0.5, 0.06, 0.04, this.eyeMat, 0, 2.8, 0.4).castShadow = false; bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
+      for (let i = 0; i < 5; i++) { const sp = bx(b, 0.1, 0.32 + (i === 2 ? 0.2 : 0), 0.1, brassL, -0.28 + i * 0.14, 3.3 + (i === 2 ? 0.1 : 0), 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.12; }
+      // pauldrons: asymmetric (huge left, smaller right)
+      bx(b, 0.9, 0.55, 1.0, bronze, -1.05, 2.35, 0).rotation.z = 0.25; bx(b, 0.95, 0.12, 1.05, brassL, -1.05, 2.62, 0).rotation.z = 0.25;
+      bx(b, 0.6, 0.4, 0.7, ironL, 1.0, 2.35, 0).rotation.z = -0.2;
+      // hammer arm (right, massive)
+      const A = new THREE.Group(); A.position.set(1.05, 2.1, 0); b.add(A); bx(A, 0.36, 0.8, 0.36, iron, 0, -0.4, 0); bx(A, 0.44, 0.3, 0.44, brassL, 0, -0.85, 0);
+      P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
+      bx(P.hammer, 0.15, 0.15, 2.4, dark, 0, 0, 1.0); bx(P.hammer, 0.95, 0.85, 0.8, bronze, 0, 0, 2.2); bx(P.hammer, 1.0, 0.18, 0.84, brassL, 0, 0.35, 2.2); bx(P.hammer, 0.97, 0.22, 0.82, this.coreMat, 0, -0.05, 2.2).castShadow = false; P.arm = A;
+      // left arm: gauntlet + chain
+      const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
+      // forge cape / tabard
+      const cape = bx(b, 1.3, 1.3, 0.06, this.m(0x4a3a2a), 0, 1.5, -0.55); cape.rotation.x = 0.15;
     }
   }
   pick() {
@@ -151,7 +166,7 @@ export class Boss extends Enemy {
     if (P.rings) { P.rings[0].rotation.z += dt * 0.8; P.rings[1].rotation.z -= dt * 1.1; }
     if (P.tomes) P.tomes.forEach((tm, i) => { const a = t * 1.3 + i / 6 * Math.PI * 2; tm.position.set(Math.cos(a) * 1.7, Math.sin(t * 2 + i) * 0.3, Math.sin(a) * 1.7); tm.rotation.y = -a; });
     if (this.type !== 'archivist') this.root.position.y = this.hover; else this.root.position.y = this.hover + Math.sin(t * 1.5) * 0.25;
-    this.g.lights.push(this.pos.x, 1.5, this.pos.z, this.type === 'archivist' ? 0xb48cff : 0xff7a2a, 3, 7);
+    this.g.lights.push(this.pos.x, 2.5, this.pos.z, this.type === 'archivist' ? 0xb48cff : 0xff7a2a, 1.4, 6);
   }
   dmgMul(info) { return this.invulnerable ? 0 : super.dmgMul(info); }
   onHit(info) { this.flash = 0.6; this.squash = 0.08; this.poise -= info.amount; if (this.poise <= 0) { this.poise = this.def.poise; this.atk = null; this.setState('stagger'); this.g.popText(this.pos.x, this.pos.z, 'BROKEN', '#ffd36a', true); } }

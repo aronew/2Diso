@@ -35,7 +35,7 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x9a8a70, 0x2a2420, 0xd8ccb0, 0x6a5a40] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
+    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x45434e, 0x1c1a20, 0xd0a868, 0x8a5a30] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
     const body = this.m(T[0]), dark = this.m(T[1]), plate = this.m(T[2]), rust = this.m(T[3]);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
@@ -84,8 +84,10 @@ export class Enemy {
       }
       case 'lurker': {
         const b = new THREE.Group(); r.add(b); this.parts.body = b;
-        bx(b, 0.28, 0.9, 0.24, body, 0, 1.1, 0).rotation.x = 0.3; bx(b, 0.24, 0.22, 0.3, dark, 0, 1.6, 0.22); bx(b, 0.18, 0.04, 0.04, this.eyeMat, 0, 1.6, 0.38).castShadow = false;
-        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.07, 0.95, 0.07, dark, 0.14 * s, 0.48, -0.1); L.rotation.z = 0.12 * s; this.parts.legs.push(L); }
+        bx(b, 0.46, 0.8, 0.36, body, 0, 1.15, 0).rotation.x = 0.35; bx(b, 0.62, 0.22, 0.42, plate, 0, 1.5, 0.08).rotation.x = 0.35; // torso + shoulder mantle
+        const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 6), dark); cowl.position.set(0, 1.78, 0.2); cowl.rotation.x = 0.6; cowl.castShadow = true; b.add(cowl);
+        bx(b, 0.22, 0.05, 0.05, this.eyeMat, 0, 1.66, 0.42).castShadow = false; bx(b, 0.06, 0.06, 0.05, this.eyeMat, 0.08, 1.58, 0.42).castShadow = false;
+        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.14, 0.95, 0.14, dark, 0.18 * s, 0.48, -0.1); L.rotation.z = 0.15 * s; this.parts.legs.push(L); bx(b, 0.18, 0.12, 0.3, plate, 0.2 * s, 0.06, 0.0); }
         this.parts.blades = []; for (const s of [-1, 1]) { const A = new THREE.Group(); A.position.set(0.2 * s, 1.4, 0.1); b.add(A); bx(A, 0.05, 0.05, 0.6, plate, 0, -0.1, 0.25).rotation.x = 0.4; bx(A, 0.03, 0.08, 0.5, this.m(0x9ad8e0), 0, -0.3, 0.6).rotation.x = 0.5; this.parts.blades.push(A); }
         break;
       }
@@ -125,7 +127,7 @@ export class Enemy {
     this.updateStatus(dt); if (this.dead) return;
     const dx = pl.pos.x - this.pos.x, dz = pl.pos.z - this.pos.z, dist = Math.hypot(dx, dz) || 0.001; this.toP = Math.atan2(dz, dx); this.dist = dist;
     const slow = this.status.chill ? 0.6 : 1; const sdt = dt * slow;
-    if (this.state === 'spawn') { const u = Math.min(1, this.stateT / 0.5); this.root.scale.setScalar((0.01 + u * u * 0.99) * (this.boss ? 1 : 1.22)); if (u >= 1) this.setState('idle'); this.sync(dt); return; }
+    if (this.state === 'spawn') { const u = Math.min(1, this.stateT / 0.5); this.root.scale.setScalar((0.01 + u * u * 0.99) * (this.boss ? 1.4 : 1.22)); if (u >= 1) this.setState('idle'); this.sync(dt); return; }
     if (this.state === 'stagger') { this.vel.multiplyScalar(Math.exp(-dt * 6)); this.move(dt); if (this.stateT > 0.45) this.setState('idle'); this.sync(dt); return; }
     if (this.status.shock && this.status.shock.t > 0.25) { this.vel.multiplyScalar(Math.exp(-dt * 10)); this.move(dt); this.sync(dt); return; }
     this.cd -= sdt;
@@ -272,7 +274,7 @@ export class Enemy {
   sync(dt) {
     const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
     r.rotation.y = Math.PI / 2 - this.facing;
-    const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1 : 1.22));
+    const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }
     // windup glow ramps eye intensity (readable tell), hit flash = white emissive

@@ -265,12 +265,12 @@ export class GameUI {
     if (g.run) { if (!(g.boss && !g.boss.dead)) this.drawMap(false); const cy0 = g.boss && !g.boss.dead ? 8 : 80; this.panel(W - 96, cy0, 88, 26); f.draw(x, Math.floor(g.run.ash) + ' ASH', W - 14, cy0 + 5, UI.orange, 1, 'right'); f.draw(x, g.run.scrapGained + ' SCRAP', W - 14, cy0 + 15, UI.ink, 1, 'right');
       const fr = g.run.mods.fragments; fr.forEach((fg, i) => { const ex = 10 + i * 9, ey = 54; x.fillStyle = '#000'; x.fillRect(ex - 1, ey - 1, 8, 8); x.fillStyle = ECHOES[fg.echo].col; x.fillRect(ex, ey, 6, 6); if (fg.rarity) { x.fillStyle = '#fff'; x.fillRect(ex + 2, ey + 2, 2, 2); } }); }
     if (g.mode === 'hub') { this.panel(W - 120, 8, 112, 30); f.draw(x, 'SCRAP ' + g.save.scrap, W - 14, 13, UI.ink, 1, 'right'); f.draw(x, 'CORES ' + g.save.cores, W - 14, 24, UI.orange, 1, 'right'); }
-    if (g.mode === 'lab') { this.panel(W - 130, 8, 122, 30, UI.panelEdge, 'rgba(6,10,18,0.6)'); f.draw(x, 'TRAINING  DPS ' + Math.round(g.labDps || 0), W - 69, 13, UI.orange, 1, 'center'); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), W - 69, 24, UI.dim, 1, 'center'); }
+    if (g.mode === 'lab') { this.panel(8, 54, 150, 22, UI.panelEdge, 'rgba(6,10,18,0.6)'); f.draw(x, 'DPS ' + Math.round(g.labDps || 0), 14, 58, UI.orange); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), 152, 58, UI.dim, 1, 'right'); f.draw(x, 'TRAINING DECK', 14, 67, UI.faint); }
     // --- boss bar
-    const b = g.boss; if (b && !b.dead) { const bw = 300, bx0 = (W - bw) / 2; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, 6, bw + 16, 36);
-      f.draw(x, this.bossName, W / 2, 10, UI.ink, 1, 'center'); f.draw(x, this.bossTitle, W / 2, 20, UI.dim, 1, 'center');
-      this.bar(bx0, 30, bw * intro, 5, b.hp / b.maxHp, b.invulnerable ? '#888' : '#d8344a', '#200810', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), 28, 1, 9);
-      if (b.phase === 2) f.draw(x, 'II', bx0 + bw + 6, 29, UI.crimson); }
+    const b = g.boss; if (b && !b.dead) { const bw = 270, bx0 = Math.round((W - bw) / 2) - 40, by = H - 38; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, by - 4, bw + 16, 34);
+      f.draw(x, this.bossName, bx0, by, UI.ink, 1, 'left'); f.draw(x, this.bossTitle, bx0, by + 22, UI.faint, 1, 'left');
+      this.bar(bx0, by + 13, bw * intro, 6, b.hp / b.maxHp, b.invulnerable ? '#888' : (Math.sin(this.t * 30) > 0 && b.flash > 0.3 ? '#ffd8a0' : '#e8762a'), '#201008', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), by + 11, 1, 10);
+      if (b.phase === 2) f.draw(x, 'PHASE II', bx0 + bw, by + 22, UI.orange, 1, 'right'); }
     // --- interaction prompt
     const it = g.nearInteract; if (it && !this.menu) { const s = g.iso.toScreen(new THREE.Vector3(it.x, 2.2, it.z)); const label = it.label || it.kind; const tw = f.width(label) + 24; const px = Math.round(Math.max(4, Math.min(W - tw - 4, s.x - tw / 2))), py = Math.round(s.y - 14 + Math.sin(this.t * 4));
       this.panel(px, py, tw, 13); x.fillStyle = UI.cyan; x.fillRect(px + 3, py + 3, 8, 7); f.draw(x, 'E', px + 5, py + 3, '#000', 1, 'left', null); f.draw(x, label, px + 15, py + 3, UI.ink); }
@@ -295,7 +295,7 @@ export class GameUI {
     item.mods.forEach((m, i) => f.draw(x, '+ ' + modText(m), px + 6, py + 37 + i * 9, UI.cyan));
     f.draw(x, 'E TAKE (KEPT ON DEATH)', px + 6, py + ph - 10, UI.faint);
   }
-  hudRects() { const g = this.g, r = [[8, 8, 150, 50], [W - 168, H - 44, 160, 36]]; if (g.run) { if (!(g.boss && !g.boss.dead)) r.push([W - 120, 8, 112, 66]); r.push([W - 96, g.boss && !g.boss.dead ? 8 : 80, 88, 26]); } if (g.boss && !g.boss.dead) r.push([W / 2 - 158, 6, 316, 36]); if (g.mode === 'lab') r.push([W - 130, 8, 122, 30]); return r; }
+  hudRects() { const g = this.g, r = [[8, 8, 150, 50], [W - 168, H - 44, 160, 36]]; if (g.run) { if (!(g.boss && !g.boss.dead)) r.push([W - 120, 8, 112, 66]); r.push([W - 96, g.boss && !g.boss.dead ? 8 : 80, 88, 26]); } if (g.boss && !g.boss.dead) r.push([W / 2 - 183, H - 42, 286, 36]); if (g.mode === 'lab') r.push([8, 54, 150, 22]); return r; }
   drawWorldText() {
     const g = this.g, x = this.x; const v = new THREE.Vector3();
     for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); for (const [rx, ry, rw, rh] of this.hudRects()) if (s.x > rx - 10 && s.x < rx + rw + 10 && s.y > ry - 6 && s.y < ry + rh + 4) s.y = ry + rh + 6; const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;

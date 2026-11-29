@@ -136,7 +136,8 @@ export class Pipeline {
         col = pow(max(col, 0.), vec3(1./2.2));
         col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
-        col += bayer(tp) * uDither * (isChar > 0.5 ? 0. : 0.6) / 40.;
+        float dAmt = uDither * (isChar > 0.5 ? 0. : 0.6) * mix(0.35, 1., smoothstep(0.2, 0.6, n.y));
+        float lum0 = max(dot(col, vec3(0.299,0.587,0.114)), 0.02); col += col / lum0 * bayer(tp) * dAmt / 40. * 0.6; // luminance-only dither keeps hue
         col = floor(col * 40. + 0.5) / 40.;
         gl_FragColor = vec4(col, 1.);
       }` ,

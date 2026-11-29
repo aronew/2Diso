@@ -102,7 +102,7 @@ export class Game {
     // shorthand accessors used by combat code
     Object.defineProperties(run, { dmgMul: { get: () => run.mods.dmgMul }, critBonus: { get: () => run.mods.critBonus }, meleeMul: { get: () => run.mods.meleeMul }, burnMul: { get: () => run.mods.burnMul }, dmgTakenMul: { get: () => run.mods.dmgTakenMul }, specialMul: { get: () => run.mods.specialMul }, revive: { get: () => run.mods.revive, set: (v) => { run.mods.revive = v; } } });
     this.refreshBoons();
-    const st = d.rooms[0]; this.player.setPos(st.cx + 0.5, st.cz + 2.5); run.rooms[0].visited = true; this.snapCamera();
+    const st = d.rooms[0]; this.player.setPos(st.cx + 0.5, st.cz + 3.8); run.rooms[0].visited = true; this.snapCamera();
     audio.startMusic(planetKey); this.save.stats.runs++; this.persist();
     this.ui.banner(P.name.toUpperCase(), P.sub); this.ui.dropIn = 1.2;
     this.events.emit('runStart', planetKey);
@@ -145,7 +145,7 @@ export class Game {
   pushOut(r) { const pl = this.player; if (this.world.circleBlocked(pl.pos.x, pl.pos.z, pl.radius)) { pl.pos.x = clamp(pl.pos.x, r.x + 2, r.x + r.w - 2); pl.pos.z = clamp(pl.pos.z, r.z + 2, r.z + r.h - 2); } }
   spawnWave(r, wave, delay) {
     const pts = spawnPoints(this.run.d, r, wave.length + 4, this.run.rng, this.player.pos); this.pendingSpawns = wave.length;
-    wave.forEach((w, i) => { const [x, z] = pts[i % pts.length]; this.telegraph({ shape: 'circle', x, z, r: 0.7, dur: delay + i * 0.08, col: 0xff6a3a });
+    wave.forEach((w, i) => { const [x, z] = pts[i % pts.length]; this.telegraph({ shape: 'circle', x, z, r: 0.7, dur: delay + i * 0.08, col: 0xff9a3c });
       for (let k = 0; k < 3; k++) this.fx.p({ x, y: 0.1, z, vy: 3 + k, life: delay, size: 2, c0: [3, 1, 0.4, 1], c1: [1, 0.2, 0, 0], drag: 1 });
       setTimeout(() => { if (this.mode !== 'run') return; this.pendingSpawns--; this.spawnEnemy(w.type, x, z, { elite: w.elite }); this.fx.ring(x, z, [3, 1, 0.4], 1.4, 0.3); this.fx.sparks(x, 0.5, z, 10, [1, 0.4, 0.2], 5); this.audio.play('smallExplode'); }, (delay + i * 0.08) * 1000); });
   }
@@ -200,7 +200,9 @@ export class Game {
     // merge rapid hits into one rising number per enemy (keeps the screen readable)
     const ex = this.texts.find((t) => t.target === e && t.t < 0.25 && !t.fixed && t.dot === !!dot);
     if (ex) { ex.val += amt; ex.txt = String(Math.round(ex.val)); ex.t = 0.05; ex.crit = ex.crit || crit; ex.col = ex.crit ? '#ffd36a' : ex.col; return; }
-    this.texts.push({ x: e.pos.x + (Math.random() - 0.5) * 0.4, y: 1.6 + e.hover, z: e.pos.z, txt: String(Math.round(amt)), val: amt, col: dot ? '#ff9a3c' : crit ? '#ffd36a' : '#e9eef2', t: 0, life: 0.75, crit, target: e, dot: !!dot });
+    if (e.boss) { const n = this.texts.filter((t) => t.target === e); if (n.length >= 2) n[0].t = n[0].life; }
+    const side = e.boss ? e.radius * 1.5 : 0;
+    this.texts.push({ x: e.pos.x + side + (Math.random() - 0.5) * 0.4, y: (e.boss ? 1.0 : 1.6) + e.hover, z: e.pos.z + side, txt: String(Math.round(amt)), val: amt, col: dot ? '#ff9a3c' : crit ? '#ffd36a' : '#e9eef2', t: 0, life: 0.75, crit: e.boss ? false : crit, target: e, dot: !!dot });
   }
   popText(x, z, txt, col = '#fff', big = false) { this.texts.push({ x, y: 2.1, z, txt, col, t: 0, life: 1.1, fixed: true, big }); }
   explode(x, z, r, dmg, team, col = [3, 1, 0.3]) {
@@ -343,7 +345,7 @@ export class Game {
     this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time; if (this.level.underlay) this.level.underlay.uniforms.uT.value = this.time;
     this.planetMat.uniforms.uT.value = this.time;
     // interaction prompt
-    this.nearInteract = null; if (!pl.dead) { let bd = 1.8; for (const it of this.level.interact) { if (it.used || it.passive) continue; const d = Math.hypot(it.x - pl.pos.x, it.z - pl.pos.z); if (d < bd) { bd = d; this.nearInteract = it; } } }
+    this.nearInteract = null; if (!pl.dead) { let bd = 1.8; for (const it of this.level.interact) { if (it.used || it.passive) continue; const d = Math.hypot(it.x - pl.pos.x, it.z - pl.pos.z) - (it.radius ? it.radius - 1.8 : 0); if (d < bd) { bd = d; this.nearInteract = it; } } }
     if (this.nearInteract && input.consume('interact') && !this.ui.inputCaptured()) this.ui.interact(this.nearInteract);
   }
   collect(p) {
@@ -362,7 +364,11 @@ export class Game {
     const tx = pl.pos.x + this.camLead.x + pl.vel.x * 0.08, tz = pl.pos.z + this.camLead.z + pl.vel.z * 0.08;
     this.iso.target.x = damp(this.iso.target.x, tx, 7, rdt); this.iso.target.z = damp(this.iso.target.z, tz, 7, rdt);
     if (this.boss && !this.boss.dead) { // frame the duel: midpoint of hero and boss, biased slightly toward screen-down so the boss clears the top HUD
-      const mx = (pl.pos.x + this.boss.pos.x) / 2 + 0.9, mz = (pl.pos.z + this.boss.pos.z) / 2 + 0.9; this.iso.target.x = damp(this.iso.target.x, mx, 4, rdt); this.iso.target.z = damp(this.iso.target.z, mz, 4, rdt); }
+      const mx = (pl.pos.x + this.boss.pos.x) / 2, mz = (pl.pos.z + this.boss.pos.z) / 2; this.iso.target.x = damp(this.iso.target.x, mx, 4, rdt); this.iso.target.z = damp(this.iso.target.z, mz, 4, rdt);
+      // safe-area clamp: keep the boss's crown below y=48 and the hero above the boss bar
+      this.iso.update(); const bh = { sexton: 5.4, archivist: 3.6, foundryKing: 5.2 }[this.boss.type] || 4; const top = this.iso.toScreen(new THREE.Vector3(this.boss.pos.x, this.boss.root.position.y + bh, this.boss.pos.z));
+      if (top.y < 44) { const k = (44 - top.y) / 31.1 * 1.6; this.iso.target.x -= k * 0.707; this.iso.target.z -= k * 0.707; }
+      const hero = this.iso.toScreen(new THREE.Vector3(pl.pos.x, 0, pl.pos.z)); if (hero.y > 300) { const k = (hero.y - 300) / 31.1 * 1.6; this.iso.target.x += k * 0.707; this.iso.target.z += k * 0.707; } }
     // trauma shake (quadratic), directional bias for weapon kick
     this.trauma = Math.max(0, this.trauma - rdt * 1.8); const s = this.trauma * this.trauma * 0.35;
     const n = this.realTime * 37; this.iso.shake.set((Math.sin(n) + Math.sin(n * 1.7)) * s, (Math.cos(n * 1.3) + Math.sin(n * 0.7)) * s);

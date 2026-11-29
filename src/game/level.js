@@ -87,7 +87,8 @@ function placeInteractable(game, lv, p, rng) {
     case 'chest': { const c = toon(p.rare ? 0x5a3a6a : 0x3a4a5a); box(1.0, 0.55, 0.65, c, 0, 0.28, 0); it.lid = box(1.04, 0.16, 0.7, toon(0x2a2e36), 0, 0.62, 0); it.glowM = glow(p.rare ? 0xb48cff : 0xffd36a, 2.5); box(0.7, 0.06, 0.02, it.glowM, 0, 0.4, 0.34);
       game.lights.addStatic(p.x, 0.8, p.z, p.rare ? 0xb48cff : 0xffd36a, 1.6, 3.5); it.label = p.rare ? 'Sealed Relic Cache' : 'Salvage Cache'; break; }
     case 'terminal': { const pr = makeProp('console', lv.pal, rng); g.add(pr.obj); game.lights.addStatic(p.x, 1.2, p.z, acc, 1.5, 4, 0.2); it.label = 'Colony Terminal: recover memory'; break; }
-    case 'dropship': { buildDropship(g, lv.pal); game.lights.addStatic(p.x, 2.5, p.z, 0xffb060, 2, 7); it.label = p.label || 'Dropship: return to The Last Ember'; break; }
+    case 'dropship': { buildDropship(g, lv.pal); game.lights.addStatic(p.x, 2.5, p.z, 0xffb060, 2, 7); it.label = p.label || 'Dropship: return to The Last Ember'; it.radius = 3.4;
+      for (let dz = -2; dz <= 2; dz++) for (let dx = -1; dx <= 1; dx++) lv.world.set(Math.floor(p.x) + dx, Math.floor(p.z) + dz, T.LOW); for (const dx of [-3, -2, 2, 3]) lv.world.set(Math.floor(p.x) + dx, Math.floor(p.z) - 1, T.LOW); break; }
     case 'station': { const pr = makeProp(p.model || 'console', lv.pal, rng); g.add(pr.obj); if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0); it.label = p.label; break; }
     case 'npc': { const npc = npcModel(NPCS[p.npc].colors); markCharacter(npc, 3); g.add(npc); it.npcModel = npc; it.label = NPCS[p.npc].name + ' - ' + NPCS[p.npc].role; g.rotation.y = p.rot || 0; break; }
     case 'dummy': { const mat = toon(0x8a7a5a); box(0.1, 1.0, 0.1, toon(0x3a2a1a), 0, 0.5, 0); box(0.5, 0.6, 0.3, mat, 0, 1.1, 0); box(0.3, 0.3, 0.3, mat, 0, 1.55, 0); box(0.9, 0.1, 0.1, toon(0x3a2a1a), 0, 1.2, 0); it.label = 'Training Dummy'; it.passive = true; break; }
@@ -96,14 +97,24 @@ function placeInteractable(game, lv, p, rng) {
   lv.interact.push(it); return it;
 }
 
-export function buildDropship(g, pal) {
-  const hull = toon(0x5a6270), dark = toon(0x242a34), plate = toon(0xc8c0b0), red = toon(0x8a1f2b);
-  const b = (w, h, d, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
-  b(1.6, 0.9, 3.2, hull, 0, 1.0, 0); b(1.2, 0.6, 1.0, dark, 0, 1.2, 1.9); b(0.9, 0.3, 0.6, glow(0x5ce6ff, 1.6), 0, 1.35, 2.1);
-  b(4.0, 0.15, 1.2, hull, 0, 1.1, -0.3); b(0.6, 0.6, 1.4, dark, 1.9, 1.0, -0.4); b(0.6, 0.6, 1.4, dark, -1.9, 1.0, -0.4);
-  b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), 1.9, 1.0, -1.15); b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), -1.9, 1.0, -1.15);
-  b(1.0, 0.1, 1.6, plate, 0, 1.5, -0.4); b(0.3, 0.6, 0.8, toon(0x8a6a3a), 0, 1.8, -1.3); for (const s of [-1, 1]) for (const f of [-1, 1]) b(0.1, 0.6, 0.1, dark, 0.6 * s, 0.3, 1.0 * f);
-  b(1.0, 0.06, 1.2, dark, 0, 0.45, 1.8, 0.4);
+export function buildDropship(g, pal) { // "Cinderwing" drop-shuttle: cockpit canopy, swept wings, twin nacelles, landing gear, ramp
+  const hull = toon(0x6a7280), hullD = toon(0x3a404c), dark = toon(0x1e222a), plate = toon(0xd8d0bc), ochre = toon(0xb8862a);
+  const b = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+  // fuselage (tapered via stacked boxes)
+  b(1.7, 0.9, 2.6, hull, 0, 1.15, -0.2); b(1.4, 0.7, 1.0, hull, 0, 1.15, 1.45); b(1.0, 0.5, 0.6, hullD, 0, 1.1, 2.2);
+  b(1.75, 0.12, 2.65, plate, 0, 1.62, -0.2); b(0.5, 0.1, 2.0, ochre, 0, 1.69, -0.3); // spine stripe
+  // cockpit canopy
+  const can = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.4, 0.9), glow(0x5ce6ff, 1.3)); can.position.set(0, 1.5, 1.55); can.rotation.x = -0.35; g.add(can); b(1.0, 0.08, 0.95, dark, 0, 1.72, 1.45, -0.35);
+  // wings with panel stripes
+  for (const s of [-1, 1]) { b(1.9, 0.14, 1.3, hullD, 1.7 * s, 1.15, -0.5, 0, 0.15 * s, -0.06 * s); b(1.6, 0.03, 0.18, ochre, 1.8 * s, 1.24, -0.2, 0, 0.15 * s, -0.06 * s); b(0.5, 0.03, 0.12, plate, 2.4 * s, 1.24, -0.85, 0, 0.15 * s);
+    // nacelles
+    b(0.6, 0.6, 1.6, dark, 2.25 * s, 1.0, -0.6); b(0.64, 0.12, 1.62, plate, 2.25 * s, 1.3, -0.6); const eg = b(0.46, 0.46, 0.08, glow(0xff8a2a, 3), 2.25 * s, 1.0, -1.42); eg.castShadow = false;
+    b(0.12, 0.5, 0.12, dark, 0.6 * s, 0.4, 0.9); b(0.12, 0.5, 0.12, dark, 0.6 * s, 0.4, -1.1); b(0.3, 0.08, 0.4, dark, 0.6 * s, 0.12, 0.9); b(0.3, 0.08, 0.4, dark, 0.6 * s, 0.12, -1.1); }
+  // tail fin + nav lights
+  b(0.14, 0.9, 0.9, hull, 0, 1.95, -1.25, -0.25); b(0.16, 0.2, 0.5, ochre, 0, 2.2, -1.4, -0.25);
+  b(0.08, 0.08, 0.08, glow(0x7cf2a0, 3), 3.5, 1.2, -0.5).castShadow = false; b(0.08, 0.08, 0.08, glow(0xff9a3c, 3), -3.5, 1.2, -0.5).castShadow = false;
+  // rear ramp lowered
+  b(1.1, 0.08, 1.3, hullD, 0, 0.42, -2.0, 0.55); b(1.0, 0.02, 0.1, ochre, 0, 0.47, -1.6, 0.55);
 }
 
 // Biome layer beneath the platforms: drowned sea (Thessa), lava sea (Marrow), dust canyon (Kharon)
@@ -127,8 +138,8 @@ function addUnderlay(game, lv, planet, W, H) {
         float shore = L.g * 255. / 32.; // tiles from land (blurred)
         float c1 = n(p * 0.9 + vec2(uT * 0.25, uT * 0.1)), c2 = n(p * 1.3 - vec2(uT * 0.18, -uT * 0.22));
         float band = step(0.955, fract((c1 + c2) * 3. + uT * 0.12));
-        vec3 shallow = vec3(0.03, 0.2, 0.22), deep = vec3(0.0, 0.03, 0.045);
-        vec3 col = mix(shallow, deep, smoothstep(0.3, 5.5, shore)) + vec3(0.1, 0.45, 0.5) * band * (1. - smoothstep(1., 6., shore)) * 0.6;
+        vec3 shallow = vec3(0.045, 0.12, 0.13), deep = vec3(0.004, 0.022, 0.03);
+        vec3 col = mix(shallow, deep, smoothstep(0.2, 3.5, shore)) + vec3(0.1, 0.45, 0.5) * band * (1. - smoothstep(1., 6., shore)) * 0.6;
         // foam: animated 1px lace where water meets stone
         float edge = L.r; float foam = step(0.18, edge) * step(edge, 0.62) * step(0.35, n(p * 4. + uT * 0.8));
         col = mix(col, vec3(0.55, 0.85, 0.85), foam * 0.85);
@@ -137,10 +148,17 @@ function addUnderlay(game, lv, planet, W, H) {
   } else if (planet === 'marrow') {
     y = -7;
     mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
-      void main(){ vec2 p = floor(vW.xz * 4.) / 4.; float a = n(p * 0.25 + vec2(uT * 0.04, 0.)), b = n(p * 0.6 - vec2(0., uT * 0.07));
-        float crust = step(0.62, a * 0.6 + b * 0.5); float hot = pow(1. - abs(a - b), 4.);
-        vec3 col = mix(vec3(1.5, 0.42, 0.08) * (0.5 + hot * 0.9), vec3(0.09, 0.025, 0.02), crust * 0.85);
-        gl_FragColor = vec4(floor(col * 12.) / 12., 1.); }` });
+      // voronoi crust plates drifting over a three-tone molten flow
+      vec2 cell(vec2 p){ vec2 i = floor(p); float md = 9.; vec2 mv = vec2(0.); for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++){ vec2 g = vec2(float(x),float(y)); vec2 o = vec2(h(i+g), h(i+g+17.)); o = 0.5 + 0.35*sin(uT*0.15 + 6.28*o); vec2 r = g + o - fract(p); float d = dot(r,r); if (d < md) { md = d; mv = i + g; } } return vec2(sqrt(md), h(mv)); }
+      void main(){ vec2 p = floor(vW.xz * 8.) / 8.; vec2 flow = p + vec2(uT * 0.12, uT * 0.05);
+        vec2 c = cell(flow * 0.35); float crack = smoothstep(0.30, 0.42, c.x); // 1 inside plate, 0 at seams
+        float heat = n(p * 0.5 - vec2(0., uT * 0.2)) * 0.6 + n(p * 1.7 + uT * 0.3) * 0.4;
+        vec3 molten = heat > 0.62 ? vec3(2.2, 1.1, 0.25) : heat > 0.45 ? vec3(1.4, 0.4, 0.06) : vec3(0.7, 0.12, 0.03);
+        vec3 crust = mix(vec3(0.05, 0.035, 0.035), vec3(0.11, 0.06, 0.05), c.y) * (0.85 + 0.15 * step(0.5, fract(c.y * 7.)));
+        float plate = crack * step(0.25, c.y); // some cells are open molten pools
+        vec3 col = mix(molten, crust, plate);
+        float ember = step(0.9985, h(floor(vW.xz * 8.) + floor(uT * 4.))) * (1. - plate);
+        gl_FragColor = vec4(col + vec3(2.5, 1.6, 0.6) * ember, 1.); }` });
   } else {
     y = -9;
     mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
@@ -228,8 +246,25 @@ export function buildHubLevel(game, save) {
   for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 4, 16), toon(0x6a7a8a)); ring.rotation.x = Math.PI / 2; ring.position.set(56.5, 0.4 + i * 0.8, 18.5); game.scene.add(ring); lv.props.push(ring); }
   game.lights.addStatic(56.5, 1.5, 18.5, 0xff8a2a, 3 + save.reactor, 8, 0.08); lv.reactor = core;
   // ambient ship lights
-  for (const [x, z, c] of [[32, 18, 0xffc890], [11, 18, 0xff9a5a], [53, 18, 0x7ad8ff], [11, 32, 0xa8f0e0], [53, 32, 0xffc8a0], [32, 34, 0xffd8b0], [32, 6, 0x7ae8ff], [28, 22, 0xffb070], [36, 22, 0xffb070]]) game.lights.addStatic(x, 2.8, z, c, 2.4, 11);
+  for (const [x, z, c] of [[32, 18, 0xffd0a0], [11, 18, 0xffa870], [53, 18, 0x9ae0ff], [11, 32, 0xb8f4e8], [53, 32, 0xffd0a8], [32, 34, 0xffe0c0], [32, 6, 0x9aeeff], [28, 22, 0xffc080], [36, 22, 0xffc080], [32, 39, 0xffe0c0], [11, 22, 0xffb070], [53, 22, 0x9ae0ff]]) game.lights.addStatic(x, 3.2, z, c, 3.4, 12);
   for (const [x, z] of [[26, 17.5], [38, 17.5]]) { R('table', x, z); }
+  // wall dressing on every camera-facing wall run
+  const kinds = ['wallPipe', 'screen', 'wallLamp', 'wallVent', 'wallPipe', 'screen'];
+  const used = new Set(lv.interact.map((it) => Math.floor(it.x) + ',' + Math.floor(it.z)));
+  let k = 0;
+  for (let z = 1; z < Hd - 1; z++) for (let x = 2; x < Wd - 2; x += 1) {
+    if (W.get(x, z) !== T.WALL || W.get(x, z + 1) !== T.FLOOR || W.get(x - 1, z) !== T.WALL || W.get(x + 1, z) !== T.WALL) continue;
+    if ((x + z * 3) % 4 !== 0 || used.has(x + ',' + (z + 1))) continue; R(kinds[k++ % kinds.length], x + 0.5, z + 1.02, 0);
+  }
+  for (let x = 1; x < Wd - 1; x++) for (let z = 2; z < Hd - 2; z += 1) {
+    if (W.get(x, z) !== T.WALL || W.get(x + 1, z) !== T.FLOOR || W.get(x, z - 1) !== T.WALL || W.get(x, z + 1) !== T.WALL) continue;
+    if ((z + x * 3) % 4 !== 0 || used.has((x + 1) + ',' + z)) continue; R(kinds[k++ % kinds.length], x + 1.02, z + 0.5, Math.PI / 2);
+  }
+  // painted deck markings: hangar pad outline + hazard chevrons, walkway lines
+  const paint = (x0, z0, w, h, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon(col)); m.rotation.x = -Math.PI / 2; m.position.set(x0 + w / 2, 0.006, z0 + h / 2); m.receiveShadow = true; game.scene.add(m); lv.props.push(m); };
+  paint(27, 33.4, 10, 0.12, 0xb8862a); paint(27, 40.5, 10, 0.12, 0xb8862a); paint(27, 33.4, 0.12, 7.2, 0xb8862a); paint(36.9, 33.4, 0.12, 7.2, 0xb8862a);
+  for (let i = 0; i < 6; i++) paint(26 + i * 2.2, 41.9, 1.0, 0.3, i % 2 ? 0x2a2a2a : 0xc8902a);
+  paint(31.4, 9, 0.1, 18, 0x3a5a6a); paint(32.5, 9, 0.1, 18, 0x3a5a6a); paint(18, 17.4, 26, 0.1, 0x3a5a6a);
   lv.spawn = { x: 32, z: 30 };
   lv.planetView = true;
   lv.areas = [['BRIDGE', 20, 1, 24, 10], ['MESS HALL', 21, 11, 22, 15], ['FORGE & ARMORY', 2, 12, 18, 12], ['ENGINEERING', 44, 12, 18, 12], ['MEDBAY', 2, 26, 18, 12], ['CREW QUARTERS', 44, 26, 18, 12], ['HANGAR', 20, 27, 24, 17]];
@@ -252,7 +287,7 @@ export function buildLabLevel(game) {
   placeProp(game, lv, { kind: 'station', station: 'labExit', label: 'Exit to The Last Ember', model: 'console', x: 25.5, z: 21.5 }, rng);
   placeProp(game, lv, { kind: 'station', station: 'labWeapon', label: 'Weapon Rack: swap weapon archetype', model: 'console', x: 4.5, z: 21.5 }, rng);
   for (const [x, z] of [[18.5, 5.5], [21.5, 5.5], [24.5, 5.5]]) placeProp(game, lv, { kind: 'dummy', x, z }, rng);
-  for (const [x, z, c] of [[8, 6, 0xff9a3c], [22, 6, 0x5ce6ff], [8, 20, 0x5ce6ff], [22, 20, 0xff9a3c], [15, 13, 0xffffff]]) game.lights.addStatic(x, 2.6, z, c, 1.6, 10);
+  for (const [x, z, c] of [[8, 6, 0xffb070], [22, 6, 0x9ae8ff], [8, 20, 0x9ae8ff], [22, 20, 0xffb070], [15, 13, 0xffffff]]) game.lights.addStatic(x, 3.2, z, c, 3.4, 12);
   lv.spawn = { x: 15, z: 19 };
   return lv;
 }

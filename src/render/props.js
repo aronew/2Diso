@@ -35,7 +35,8 @@ export function makeProp(kind, pal, rng) {
       out.light = { y: 1.2, color: acc, intensity: 1.0, dist: 3.2, flicker: 0.1 }; out.block = 1; break;
     }
     case 'crate': {
-      const s = rng.range(0.55, 0.8); g.add(box(s, s, s, toon(0x4a3a2a), 0, s / 2, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.8, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.2, 0));
+      const s = rng.range(0.55, 0.8); const cc = rng.pick([0x5a4632, 0x3e5058, 0x5a5a3a]); g.add(box(s, s, s, toon(cc), 0, s / 2, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.8, 0)); g.add(box(s + 0.04, 0.08, s + 0.04, metalD, 0, s * 0.2, 0));
+      g.add(box(0.08, s + 0.02, s + 0.03, toon(0x2a221a), 0, s / 2, 0)); g.add(box(s * 0.4, s * 0.25, 0.02, toon(0xd8d0b8), s * 0.15, s * 0.5, s / 2 + 0.01)); g.add(box(s * 0.25, 0.04, 0.025, toon(0xd9822b), s * 0.15, s * 0.5, s / 2 + 0.02));
       if (rng.chance(0.5)) { const s2 = s * 0.7; const c = box(s2, s2, s2, toon(0x5a4632), 0.05, s + s2 / 2, 0); c.rotation.y = 0.4; g.add(c); }
       g.rotation.y = rng.range(0, 1.5); out.block = 1; break;
     }
@@ -114,6 +115,10 @@ export function makeProp(kind, pal, rng) {
       g.add(glowOnly(box(0.08, 0.1, 0.08, glow(0xffb060, 3), -0.35, 0.3, 0.25))); out.light = { y: 0.6, color: 0xffb060, intensity: 0.7, dist: 2.4, flicker: 0.4, dz: 0.5 }; break; }
     case 'relief': { g.add(box(1.6, 1.4, 0.08, stoneD, 0, 1.2, 0.03)); for (let i = 0; i < 5; i++) g.add(box(0.12, 0.6 + (i % 2) * 0.4, 0.04, stoneL, -0.6 + i * 0.3, 1.2, 0.09));
       g.add(glowOnly(box(1.3, 0.05, 0.03, glow(pal.accent, 2.2), 0, 0.68, 0.09))); g.add(glowOnly(box(0.3, 0.3, 0.03, glow(pal.accent, 1.6), 0, 1.65, 0.09))).rotation.z = Math.PI / 4; break; }
+    case 'screen': { g.add(box(1.1, 0.7, 0.08, metalD, 0, 1.55, 0.04)); const sc = glowOnly(box(0.95, 0.55, 0.02, glow(rng.pick([0x5ce6ff, 0x7cf2a0, 0xff9a3c]), 1.3), 0, 1.55, 0.09)); g.add(sc);
+      for (let i = 0; i < 4; i++) g.add(glowOnly(box(rng.range(0.2, 0.7), 0.04, 0.01, glow(0xe8fbff, 1.8), -0.2 + rng.range(-0.15, 0.15), 1.7 - i * 0.1, 0.1)));
+      g.add(box(0.06, 0.4, 0.06, metal, 0, 1.0, 0.04)); out.light = { y: 1.55, color: 0x5ce6ff, intensity: 0.7, dist: 3, flicker: 0.05, dz: 0.5 }; break; }
+    case 'wallVent': { g.add(box(1.0, 0.6, 0.1, metalD, 0, 0.5, 0.05)); for (let i = 0; i < 4; i++) g.add(box(0.9, 0.06, 0.08, metal, 0, 0.3 + i * 0.13, 0.1)); g.add(box(0.12, 1.8, 0.14, metal, 0.6, 0.9, 0.07)); break; }
     // ---------- biome scatter ----------
     case 'coral': { const cols = [0x2a8a8a, 0x3a6a8a, 0x6a4a8a]; for (let i = 0; i < rng.int(4, 7); i++) { const h = rng.range(0.2, 0.7); const c = cyl(0.05, 0.08, h, 5, toon(rng.pick(cols)), rng.range(-0.4, 0.4), h / 2, rng.range(-0.4, 0.4)); c.rotation.set(rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)); g.add(c);
         if (rng.chance(0.5)) g.add(glowOnly(new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), glow(0x5ce6ff, 2.4)))).position.set(c.position.x, h, c.position.z); } break; }
@@ -144,7 +149,9 @@ export function makeProp(kind, pal, rng) {
       for (let i = 0; i < 3; i++) { g.add(box(0.1, 0.1, 0.8, metalD, -0.45 + i * 0.45, 1.25, 0.0)).rotation.x = Math.PI / 2; g.add(glowOnly(box(0.06, 0.06, 0.2, glow([0x5ce6ff, 0xff8a2a, 0xb48cff][i], 2.5), -0.45 + i * 0.45, 1.25, 0.12))); } out.block = 1; break; }
     case 'generator': { g.add(box(1.2, 1.0, 1.0, metalD, 0, 0.5, 0)); g.add(cyl(0.35, 0.35, 1.1, 8, metal, 0, 0.55, 0)).rotation.z = Math.PI / 2; for (let i = 0; i < 4; i++) g.add(box(0.05, 0.6, 1.02, metalL, -0.45 + i * 0.3, 0.5, 0));
       g.add(glowOnly(box(0.2, 0.08, 0.02, glow(0x7cf2a0, 2.5), 0.3, 0.85, 0.51))); out.emit = { type: 'sparks', y: 1.0 }; out.block = 1; break; }
-    case 'cargo': { const cols = [0x5a3a2a, 0x2c4a5a, 0x4a4a2a]; for (let i = 0; i < 3; i++) { const c = box(0.9, 0.8, 0.9, toon(cols[i]), (i % 2) * 0.95 - 0.45, 0.4 + (i === 2 ? 0.8 : 0), i === 2 ? 0 : 0.1); c.rotation.y = rng.range(-0.1, 0.1); g.add(c); g.add(box(0.92, 0.06, 0.92, metalD, c.position.x, c.position.y + 0.3, c.position.z)); } out.block = 1; break; }
+    case 'cargo': { const cols = [0x5a4632, 0x3a5058, 0x5a5a3a]; for (let i = 0; i < 3; i++) { const px = (i % 2) * 0.95 - 0.45, py = 0.4 + (i === 2 ? 0.8 : 0), pz = i === 2 ? 0 : 0.1; g.add(box(0.9, 0.8, 0.9, toon(cols[i]), px, py, pz));
+        g.add(box(0.94, 0.07, 0.94, metalD, px, py + 0.3, pz)); g.add(box(0.94, 0.07, 0.94, metalD, px, py - 0.3, pz)); g.add(box(0.1, 0.82, 0.93, toon(0x2a221a), px, py, pz));
+        g.add(box(0.4, 0.22, 0.02, toon(0xd8d0b8), px + 0.18, py, pz + 0.46)); g.add(box(0.26, 0.04, 0.025, toon(0xd9822b), px + 0.18, py + 0.02, pz + 0.47)); g.add(box(0.05, 0.05, 0.03, glow(0x7cf2a0, 2.4), px - 0.32, py + 0.2, pz + 0.47)); } out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
     case 'skeleton': { // dead colonist remains with emergency beacon
       const bone = toon(0xb8b0a0);
