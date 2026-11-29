@@ -351,7 +351,7 @@ export class Game {
     for (const it of this.level.interact) { if (it.gem) { it.gem.rotation.y += dt; it.gem.position.y = 1.8 + Math.sin(this.time * 2) * 0.1; } }
     if (this.dpsLog) { this.dpsLog = this.dpsLog.filter((d) => this.time - d[0] < 3); this.labDps = this.dpsLog.reduce((a, d) => a + d[1], 0) / 3; }
     // texts
-    for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.age = (t.age || 0) + dt; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
+    for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.age = (t.age || 0) + dt; if (t.target && t.target.dead && t.t < t.life - 0.25) t.t = t.life - 0.25; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
     this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time; if (this.level.underlay) this.level.underlay.uniforms.uT.value = this.time;
     this.planetMat.uniforms.uT.value = this.time;
     // interaction prompt

@@ -125,7 +125,7 @@ export class Enemy {
   setState(s) { if (this.state === 'blink' && s !== 'blink') { this.intangible = false; this.root.visible = true; this.blinked = false; } this.state = s; this.stateT = 0; }
   update(dt) {
     const g = this.g, pl = g.player, d = this.def; this.t += dt; this.stateT += dt * (this.status.shock && this.status.shock.t > 0.25 && !this.boss && this.state !== 'stagger' && this.state !== 'spawn' ? 0 : this.status.chill && this.state !== 'stagger' ? 0.6 : 1);
-    this.flash = Math.max(0, this.flash - dt * 9); this.squash *= Math.exp(-dt * 12);
+    this.flash = Math.max(0, this.flash - dt * 16); this.squash *= Math.exp(-dt * 12);
     this.poise = Math.min(d.poise, this.poise + dt * d.poise * 0.25);
     this.updateStatus(dt); if (this.dead) return;
     const dx = pl.pos.x - this.pos.x, dz = pl.pos.z - this.pos.z, dist = Math.hypot(dx, dz) || 0.001; this.toP = Math.atan2(dz, dx); this.dist = dist;
@@ -285,7 +285,7 @@ export class Enemy {
     const k = 3 + wind * 5 + Math.sin(this.t * 6) * 0.4; const base = this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.29, 1] : [1, 0.29, 0.16];
     this.eyeMat.color.setRGB(base[0] * k, base[1] * k, base[2] * k);
     const f = this.flash, sh = this.status.shock ? 0.6 : 0, bu = this.status.burn ? 0.25 : 0;
-    const fk = this.boss ? 0.45 : 0.9; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
+    const fk = this.boss ? 0.35 : 0.55; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
     // per-type secondary animation
     const P = this.parts, t = this.t;
     if (P.legs && this.type === 'scrapper') for (const L of P.legs) L.L.rotation.x = Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 3);
