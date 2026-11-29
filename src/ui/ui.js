@@ -336,10 +336,10 @@ export class GameUI {
     const inMenu = !!this.menu || g.mode === 'title'; const col = inMenu ? UI.ink : g.player?.charging ? (g.player.charge >= 1 ? '#ffffff' : UI.gold) : UI.cyan;
     x.fillStyle = '#000'; for (const [dx, dy, w, h] of [[-6, -1, 4, 3], [3, -1, 4, 3], [-1, -6, 3, 4], [-1, 3, 3, 4]]) x.fillRect(cx + dx, cy + dy, w, h);
     x.fillStyle = col; for (const [dx, dy, w, h] of [[-5, 0, 3, 1], [3, 0, 3, 1], [0, -5, 1, 3], [0, 3, 1, 3]]) x.fillRect(cx + dx, cy + dy, w, h); x.fillRect(cx, cy, 1, 1);
-    const pl = g.player; if (!inMenu && pl && (pl.heat > 0.05 || pl.overheated > 0)) { const n = 24, lit = Math.round(pl.heat * n), OH = 1.8, el = pl.overheated > 0 ? OH - pl.overheated : 0;
+    const pl = g.player; if (!inMenu && pl && (pl.heat > 0.05 || pl.overheated > 0)) { const n = 24, lit = Math.round(pl.heat * n), OH = pl.overheatTotal || 1.8, el = pl.overheated > 0 ? OH - pl.overheated : 0;
       for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2; const px2 = Math.round(cx + Math.cos(a) * 10), py2 = Math.round(cy + Math.sin(a) * 10); const f0 = i / n * OH;
         if (pl.overheated > 0) x.fillStyle = f0 >= 0.55 && f0 < 0.85 ? '#5ce6ff' : f0 < el ? '#ff4a2a' : '#3a1208'; else x.fillStyle = i < lit ? (pl.heat > 0.7 ? '#ff9a3c' : '#5ce6ff') : 'rgba(0,0,0,0.5)'; x.fillRect(px2, py2, 1, 1); }
-      if (pl.overheated > 0) { const a = -Math.PI / 2 + el / OH * Math.PI * 2; x.fillStyle = '#ffffff'; x.fillRect(Math.round(cx + Math.cos(a) * 10) - 1, Math.round(cy + Math.sin(a) * 10) - 1, 3, 3); if (!pl.ventTried) font.draw(x, 'R VENT', cx, cy + 14, pl.ventWindow ? UI.cyan : UI.dim, 1, 'center'); } }
+      if (pl.overheated > 0) { const a = -Math.PI / 2 + el / OH * Math.PI * 2; x.fillStyle = '#ffffff'; x.fillRect(Math.round(cx + Math.cos(a) * 10) - 1, Math.round(cy + Math.sin(a) * 10) - 1, 3, 3); if (!pl.ventTried) font.draw(x, g.input.usingPad ? 'L3 VENT' : 'R VENT', cx, cy + 14, pl.ventWindow ? UI.cyan : UI.dim, 1, 'center'); } }
   }
   drawTitle() {
     const x = this.x, t = this.t; const f = font;

@@ -51,8 +51,8 @@ export class Player {
     this.heavyLock = Math.max(0, (this.heavyLock || 0) - dt); this.ventBuff = Math.max(0, (this.ventBuff || 0) - dt);
     if (this.overheated > 0) {
       // ACTIVE VENT: press vent while the marker crosses the window (0.55-0.85s into the lockout) to clear instantly + gain a damage buff
-      const el = OVERHEAT - this.overheated; this.ventWindow = el > 0.55 && el < 0.85;
-      if (input.consume('vent') && !this.ventTried) { this.ventTried = true; if (this.ventWindow) { this.overheated = 0; this.heat = 0; this.ventBuff = 3; g.audio.play('perfectDodge'); g.popText(this.pos.x, this.pos.z, 'PERFECT VENT', '#5ce6ff'); g.events.emit('perfectVent'); } else { this.overheated += 0.4; g.audio.play('uiBack'); g.popText(this.pos.x, this.pos.z, 'JAMMED', '#ff9a3c'); } }
+      const el = (this.overheatTotal || OVERHEAT) - this.overheated; this.ventWindow = el > 0.55 && el < 0.85;
+      if (input.consume('vent') && !this.ventTried) { this.ventTried = true; if (this.ventWindow) { this.overheated = 0; this.heat = 0; this.ventBuff = 3; g.audio.play('perfectDodge'); g.popText(this.pos.x, this.pos.z, 'PERFECT VENT', '#5ce6ff'); g.events.emit('perfectVent'); } else { this.overheated += 0.4; this.overheatTotal = OVERHEAT + 0.4; g.audio.play('uiBack'); g.popText(this.pos.x, this.pos.z, 'JAMMED', '#ff9a3c'); } }
       if (this.overheated > 0) { this.overheated -= dt; if (this.overheated <= 0) { this.heat = 0.3; g.audio.play('vent'); } else if (Math.random() < 0.5) { const m = this.model.muzzleWorld(); g.fx.smoke(m.x, m.y, m.z, 1, [0.4, 0.42, 0.45], 2, 0.5, 1.5); } }
     } else { this.ventTried = false; if (this.fireCd <= -0.12) this.heat = Math.max(0, this.heat - dt * (this.stats?.cool || 0.6)); }
     this.fireCd -= dt; this.comboT -= dt;
@@ -140,7 +140,7 @@ export class Player {
   fireShot(isBurst) {
     const g = this.g, st = this.stats; const m = this.model.muzzleWorld(); const a0 = this.aimAngle;
     const dmgMul = st.dmgMul * (g.run?.dmgMul || 1) * (this.ventBuff > 0 ? 1.2 : 1);
-    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; this.burstLeft = 0; g.audio.play('overheat'); }
+    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; this.overheatTotal = OVERHEAT; this.burstLeft = 0; g.audio.play('overheat'); }
     this.model.recoil = st.recoil; g.shake(st.shake, a0);
     const col = st.col, cn = [col[0] / 3, col[1] / 3, col[2] / 3];
     if (st.beam) { this.fireBeam(m, dmgMul); return; }
@@ -163,7 +163,7 @@ export class Player {
     let len = g.world.raycast(m.x, m.z, dx, dz, st.beam);
     // first enemy along beam
     let best = null, bt = len;
-    for (const e of g.enemies) { if (e.dead) continue; const ex = e.pos.x - m.x, ez = e.pos.z - m.z; const t = ex * dx + ez * dz; if (t < 0 || t > bt) continue; const px = ex - dx * t, pz = ez - dz * t; if (px * px + pz * pz < (e.radius + 0.2) ** 2) { best = e; bt = t; } }
+    for (const e of g.enemies) { if (e.dead || e.intangible) continue; const ex = e.pos.x - m.x, ez = e.pos.z - m.z; const t = ex * dx + ez * dz; if (t < 0 || t > bt) continue; const px = ex - dx * t, pz = ez - dz * t; if (px * px + pz * pz < (e.radius + 0.2) ** 2) { best = e; bt = t; } }
     len = bt;
     // jagged arc particles along the beam
     let x = m.x, z = m.z; const segs = Math.ceil(len / 0.3);
@@ -178,10 +178,10 @@ export class Player {
   }
   heavy() {
     const g = this.g, st = this.stats, m = this.model.muzzleWorld(), a = this.aimAngle, dx = Math.cos(a), dz = Math.sin(a);
-    const dmgMul = st.dmgMul * (g.run?.dmgMul || 1); const cn = [st.col[0] / 3, st.col[1] / 3, st.col[2] / 3];
+    const dmgMul = st.dmgMul * (g.run?.dmgMul || 1) * (this.ventBuff > 0 ? 1.2 : 1); const cn = [st.col[0] / 3, st.col[1] / 3, st.col[2] / 3];
     this.model.recoil = 1.4; this.vel.x -= dx * 5; this.vel.z -= dz * 5;
     this.heat += 0.4 * st.heatMul; this.heavyLock = 0.3; this.fireCd = Math.max(this.fireCd, 0.25);
-    if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; g.audio.play('overheat'); }
+    if (this.heat >= 1) { this.heat = 1; this.overheated = OVERHEAT; this.overheatTotal = OVERHEAT; g.audio.play('overheat'); }
     const kind = this.weapon.kind; g.events.emit('heavy', kind);
     if (kind === 'carbine') { // instant piercing rail
       const len = g.world.raycast(m.x, m.z, dx, dz, 18); g.audio.play('rail'); g.shake(0.35, a); g.hitstop(0.04);
@@ -192,12 +192,12 @@ export class Player {
       g.fx.sparks(m.x + dx * len, m.y, m.z + dz * len, 16, cn, 7);
     } else if (kind === 'scatter') { // explosive slug
       g.audio.play('slug'); g.shake(0.4, a); g.fx.muzzle(m.x, m.y, m.z, dx, dz, cn, 20, 2.2);
-      g.proj.spawn({ team: 'player', kind: 'bolt', big: true, x: m.x, y: m.y, z: m.z, vx: dx * 22, vz: dz * 22, dmg: st.heavyDmg * dmgMul, col: [3, 1.6, 0.5], life: 0.9, len: 0.5, knock: 10, stagger: 1, explode: { r: 2.2, dmg: st.heavyDmg * 0.8 * dmgMul } });
+      g.proj.spawn({ team: 'player', kind: 'bolt', big: true, heavy: true, x: m.x, y: m.y, z: m.z, vx: dx * 22, vz: dz * 22, dmg: st.heavyDmg * dmgMul, col: [3, 1.6, 0.5], life: 0.7, len: 0.5, knock: 10, stagger: 1, explode: { r: 2.0, dmg: st.heavyDmg * 0.55 * dmgMul } });
     } else if (kind === 'lance') { // arc mine
       g.audio.play('chargeReady'); g.spawnMine(m.x + dx * 0.5, m.z + dz * 0.5, dx * 9, dz * 9, st.heavyDmg * dmgMul);
     } else { // flame vent
       g.audio.play('slug'); g.shake(0.25, a);
-      for (let i = 0; i < 22; i++) { const aa = a + (Math.random() - 0.5) * 0.7, sp = 8 + Math.random() * 6; g.proj.spawn({ team: 'player', kind: 'bolt', trail: true, x: m.x, y: m.y, z: m.z, vx: Math.cos(aa) * sp, vz: Math.sin(aa) * sp, dmg: st.heavyDmg * dmgMul, col: [3, 0.9 + Math.random(), 0.2], life: 0.35, len: 0.2, knock: 1.5, pierce: 3, status: ['burn'] }); }
+      for (let i = 0; i < 16; i++) { const aa = a + (Math.random() - 0.5) * 0.7, sp = 8 + Math.random() * 6; g.proj.spawn({ team: 'player', kind: 'bolt', trail: true, heavy: true, x: m.x, y: m.y, z: m.z, vx: Math.cos(aa) * sp, vz: Math.sin(aa) * sp, dmg: st.heavyDmg * dmgMul, col: [3, 0.9 + Math.random(), 0.2], life: 0.35, len: 0.2, knock: 1.5, pierce: 3, status: ['burn'] }); }
     }
   }
   startMelee() {
@@ -208,9 +208,9 @@ export class Player {
   }
   endMelee() { this.state = 'move'; this.stateT = 0; this.model.meleeSwing = -1; this.parryActive = false; }
   meleeHits() {
-    const g = this.g, T = TUNING, dmg = T.meleeDmg[this.combo - 1] * (g.run?.meleeMul || 1) * (g.run?.dmgMul || 1);
+    const g = this.g, T = TUNING, dmg = T.meleeDmg[this.combo - 1] * (g.run?.meleeMul || 1) * (g.run?.dmgMul || 1) * (this.ventBuff > 0 ? 1.2 : 1);
     for (const e of g.enemies) {
-      if (e.dead || this.meleeHit.has(e)) continue; const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
+      if (e.dead || e.intangible || this.meleeHit.has(e)) continue; const dx = e.pos.x - this.pos.x, dz = e.pos.z - this.pos.z, d = Math.hypot(dx, dz);
       if (d > T.meleeRange + e.radius || !this.inArc(e.pos.x, e.pos.z)) continue; this.meleeHit.add(e);
       const crit = Math.random() < 0.1 + (g.run?.critBonus || 0);
       g.damage(e, { amount: dmg * (crit ? 2 : 1), crit, knockX: dx / d * (this.combo === 3 ? 11 : 5), knockZ: dz / d * (this.combo === 3 ? 11 : 5), stagger: this.combo === 3 ? 1 : 0.5, src: 'melee', col: [3, 1.6, 0.6], x: e.pos.x, z: e.pos.z });

@@ -40,6 +40,11 @@ check('save persisted', sl.cleared && sl.lvl >= 1, JSON.stringify(sl));
 // death flow
 const death = await G(async () => { const g = window.__game; g.startRun('thessa', 5); await new Promise((r) => setTimeout(r, 1500)); g.godMode = false; g.player.invuln = 0; g.player.hurt(9999, g.player.pos.x + 1, g.player.pos.z); await new Promise((r) => setTimeout(r, 4500)); const m = g.ui.menu; const ok = m?.kind === 'death'; if (!ok) return { menu: m?.kind, title: m?.title, dead: g.player.dead, hp: g.player.hp }; if (ok) m.items[0].action(); await new Promise((r) => setTimeout(r, 2000)); return { deathScreen: ok, mode: g.mode, deaths: g.save.stats.deaths }; });
 check('death -> summary -> hub', death.deathScreen && death.mode === 'hub' && death.deaths >= 1, JSON.stringify(death));
+// N1 regression: die to a boss, return to hub -> camera on player, no stale boss bar
+const n1 = await G(async () => { const g = window.__game; g.ui.menu = null; g.startRun('marrow', 31); await new Promise((r) => setTimeout(r, 1500)); const r = g.run.d.rooms.find((x) => x.type === 'boss'); g.player.setPos(r.cx, r.cz + 6); await new Promise((res) => setTimeout(res, 2500));
+  const hadBoss = !!g.boss; g.godMode = false; g.player.invuln = 0; g.player.hurt(9999, g.player.pos.x + 1, g.player.pos.z); await new Promise((res) => setTimeout(res, 4500)); if (g.ui.menu?.kind === 'death') g.ui.menu.items[0].action(); await new Promise((res) => setTimeout(res, 2500));
+  const s = g.iso.toScreen(g.player.pos.clone()); return { hadBoss, mode: g.mode, boss: !!g.boss, sx: Math.round(s.x), sy: Math.round(s.y) }; });
+check('N1 boss death -> hub camera centred, no stale boss', n1.hadBoss && n1.mode === 'hub' && !n1.boss && Math.abs(n1.sx - 320) < 120 && Math.abs(n1.sy - 180) < 100, JSON.stringify(n1));
 // lab
 const lab = await G(async () => { const g = window.__game; g.enterLab(); g.spawnEnemy('scrapper', 15, 8); await new Promise((r) => setTimeout(r, 800)); return { mode: g.mode, enemies: g.enemies.length }; });
 check('training deck spawns', lab.mode === 'lab' && lab.enemies === 1);

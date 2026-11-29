@@ -122,7 +122,7 @@ export class Enemy {
   get alive() { return !this.dead; }
   setState(s) { if (this.state === 'blink' && s !== 'blink') { this.intangible = false; this.root.visible = true; this.blinked = false; } this.state = s; this.stateT = 0; }
   update(dt) {
-    const g = this.g, pl = g.player, d = this.def; this.t += dt; this.stateT += dt;
+    const g = this.g, pl = g.player, d = this.def; this.t += dt; this.stateT += dt * (this.status.shock && this.status.shock.t > 0.25 && !this.boss && this.state !== 'stagger' && this.state !== 'spawn' ? 0 : this.status.chill && this.state !== 'stagger' ? 0.6 : 1);
     this.flash = Math.max(0, this.flash - dt * 9); this.squash *= Math.exp(-dt * 12);
     this.poise = Math.min(d.poise, this.poise + dt * d.poise * 0.25);
     this.updateStatus(dt); if (this.dead) return;

@@ -40,8 +40,8 @@ export class Projectiles {
             if (e.dead || p.hit.has(e) || e.intangible) continue; const rr = e.radius + p.r;
             if ((e.pos.x - p.x) ** 2 + (e.pos.z - p.z) ** 2 < rr * rr) {
               p.hit.add(e); const L = Math.hypot(p.vx, p.vz) || 1;
-              g.damage(e, { amount: p.dmg, crit: p.crit, knockX: p.vx / L * p.knock, knockZ: p.vz / L * p.knock, status: p.status, stagger: p.stagger || 0, src: 'shot', col: p.col, x: p.x, z: p.z, weapon: p.weapon });
-              if (p.explode) { g.explode(p.x, p.z, p.explode.r, p.explode.dmg, 'player', p.col); dead = true; break; }
+              g.damage(e, { amount: p.dmg, crit: p.crit, knockX: p.vx / L * p.knock, knockZ: p.vz / L * p.knock, status: p.status, stagger: p.stagger || 0, src: 'shot', heavy: p.heavy, col: p.col, x: p.x, z: p.z, weapon: p.weapon });
+              if (p.explode) { g.explode(p.x, p.z, p.explode.r, p.explode.dmg, 'player', p.col, p.heavy); dead = true; break; }
               if (p.pierce-- <= 0) { dead = true; break; }
             }
           }
@@ -50,7 +50,7 @@ export class Projectiles {
             const rr = pl.radius + p.r, d2 = (pl.pos.x - p.x) ** 2 + (pl.pos.z - p.z) ** 2;
             if (pl.parryActive && d2 < (pl.parryR + p.r) ** 2 && pl.inArc(p.x, p.z)) { this.reflect(p); break; }
             if (d2 < rr * rr) { if (pl.hurt(p.dmg, p.x, p.z, p)) { dead = true; g.fx.sparks(p.x, p.y, p.z, 6, p.colN || [1, 0.4, 0.2], 4); } break; }
-            else if (pl.dashing && d2 < (rr + 0.35) ** 2) pl.nearMiss(p);
+            else if (pl.dashing && d2 < (rr + 0.35) ** 2 && p.vx * (pl.pos.x - p.x) + p.vz * (pl.pos.z - p.z) > 0) pl.nearMiss(p);
           }
         }
       }
