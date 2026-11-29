@@ -2,6 +2,7 @@ import * as THREE from 'three';
 import { RookModel } from './rook.js';
 import { WEAPONS, weaponStats } from './weapons.js';
 import { glow } from '../render/materials.js';
+import { markCharacter } from '../render/pipeline.js';
 // Player controller. Timings (seconds) are explicit so cancel windows are designed, not emergent.
 export const TUNING = {
   speed: 6.2, accel: 60, decel: 46, // fast start, crisp stop (~0.13s to halt)
@@ -11,7 +12,7 @@ export const TUNING = {
 };
 export class Player {
   constructor(game) {
-    this.g = game; this.model = new RookModel(); game.scene.add(this.model.root);
+    this.g = game; this.model = new RookModel(); markCharacter(this.model.root, 2); game.scene.add(this.model.root);
     this.pos = new THREE.Vector3(); this.vel = new THREE.Vector3(); this.radius = 0.32;
     this.maxHp = TUNING.maxHp; this.hp = this.maxHp; this.ash = 0; this.dashCharges = TUNING.dashCharges; this.dashRe = 0;
     this.state = 'move'; this.stateT = 0; this.invuln = 0; this.aimAngle = 0; this.moveAngle = 0; this.fireCd = 0; this.heat = 0; this.overheated = 0;
@@ -26,7 +27,7 @@ export class Player {
   get weapon() { return this.loadout[this.slot]; }
   get dashing() { return this.state === 'dash'; }
   equip(items, boons) { this.loadout = items; this.boons = boons; this.refreshWeapon(); }
-  refreshWeapon() { const w = this.weapon; if (!w) return; this.stats = weaponStats(w, this.boons); this.model.setWeapon(w.kind, w.rarity); }
+  refreshWeapon() { const w = this.weapon; if (!w) return; this.stats = weaponStats(w, this.boons); this.model.setWeapon(w.kind, w.rarity); markCharacter(this.model.root, 2); }
   setPos(x, z) { this.pos.set(x, 0, z); this.vel.set(0, 0, 0); }
   inArc(x, z) { const a = Math.atan2(z - this.pos.z, x - this.pos.x); let d = Math.atan2(Math.sin(a - this.aimAngle), Math.cos(a - this.aimAngle)); return Math.abs(d) < TUNING.meleeArc / 2; }
   remove() { this.g.scene.remove(this.model.root, this.shadow, this.reticle, this.laser); for (const gh of this.ghosts) this.g.scene.remove(gh.obj); }
@@ -132,7 +133,7 @@ export class Player {
   fireShot(isBurst) {
     const g = this.g, st = this.stats; const m = this.model.muzzleWorld(); const a0 = this.aimAngle;
     const dmgMul = st.dmgMul * (g.run?.dmgMul || 1);
-    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = 1.1; g.audio.play('overheat'); g.popText(this.pos.x, this.pos.z, 'OVERHEAT', '#ff9a3c'); }
+    this.heat += st.heat * st.heatMul; if (this.heat >= 1) { this.heat = 1; this.overheated = 1.1; g.audio.play('overheat'); }
     this.model.recoil = st.recoil; g.shake(st.shake, a0);
     const col = st.col, cn = [col[0] / 3, col[1] / 3, col[2] / 3];
     if (st.beam) { this.fireBeam(m, dmgMul); return; }

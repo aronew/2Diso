@@ -15,7 +15,7 @@ function hoodGeo() {
     p.setXYZ(i, x * 1.05, y, z); }
   g.computeVertexNormals(); return g;
 }
-export const ARMOR_TINTS = { base: 0x454b58, ceramic: 0xe8e0d0, crimson: 0xb8243a, crimsonD: 0x6e1622 };
+export const ARMOR_TINTS = { base: 0x50586a, ceramic: 0xece4d2, crimson: 0x8e1a28, crimsonD: 0x4a0e16 };
 
 export class RookModel {
   constructor() {
@@ -31,11 +31,12 @@ export class RookModel {
     this.legs = [];
     for (const s of [-1, 1]) {
       const hip = new THREE.Group(); hip.position.set(0.1 * s, 0.62, 0); this.body.add(hip);
-      bx(0.13, 0.32, 0.15, m.armor, 0, -0.15, 0, hip);
+      bx(0.13, 0.32, 0.15, m.armor, 0, -0.15, 0, hip); bx(0.11, 0.16, 0.04, m.ceramic, 0, -0.12, 0.08, hip); bx(0.14, 0.04, 0.16, m.crimsonD, 0, -0.02, 0, hip);
       const knee = new THREE.Group(); knee.position.set(0, -0.3, 0); hip.add(knee);
       bx(0.12, 0.3, 0.13, m.armorD, 0, -0.14, 0, knee);
       bx(0.1, 0.1, 0.06, m.ceramic, 0, -0.02, 0.07, knee); // knee plate
-      bx(0.14, 0.08, 0.21, m.metalD, 0, -0.29, 0.03, knee); // boot
+      bx(0.13, 0.18, 0.15, m.ceramic, 0, -0.16, 0.0, knee); // ceramic greave (reads from every angle)
+      bx(0.15, 0.09, 0.22, m.metal, 0, -0.29, 0.03, knee); // boot
       this.legs.push({ hip, knee, s });
     }
     // torso
@@ -76,11 +77,21 @@ export class RookModel {
     }
     // weapon mount (in front of torso, pointed along +z of torso)
     this.gunMount = new THREE.Group(); this.gunMount.position.set(0.08, 0.2, 0.18); this.torso.add(this.gunMount);
+    this.gunMount.scale.setScalar(1.45);
     this.gun = null; this.setWeapon('carbine');
+    // salvage pack on the back + 'listening' antenna (Rook hears dead machines)
+    bx(0.26, 0.24, 0.12, m.metalD, 0, 0.24, -0.17, this.torso); bx(0.2, 0.06, 0.13, m.leather, 0, 0.1, -0.17, this.torso);
+    this.packLight = bx(0.05, 0.05, 0.02, glow(0x5ce6ff, 2.4), 0.08, 0.3, -0.235, this.torso); this.packLight.castShadow = false;
+    const ant = bx(0.025, 0.34, 0.025, m.metal, 0.1, 0.5, -0.2, this.torso); ant.rotation.z = -0.25; ant.rotation.x = -0.3;
+    this.antTip = bx(0.045, 0.045, 0.045, glow(0x5ce6ff, 3), 0.14, 0.67, -0.25, this.torso); this.antTip.castShadow = false;
+    // pouches on the belt, holster strap
+    for (const sx of [-0.13, 0.0]) bx(0.08, 0.08, 0.06, m.leather, sx, 0.02, 0.11, this.torso);
+    const strap = bx(0.04, 0.42, 0.03, m.leather, 0, 0.26, 0.115, this.torso); strap.rotation.z = 0.7;
     // melee cleaver slung across the back
     this.cleaver = new THREE.Group(); this.cleaver.position.set(-0.05, 0.25, -0.16); this.cleaver.rotation.z = 0.7; this.torso.add(this.cleaver);
     bx(0.05, 0.5, 0.03, m.metal, 0, 0, 0, this.cleaver); bx(0.1, 0.18, 0.03, m.metal, 0.04, 0.2, 0, this.cleaver); bx(0.04, 0.14, 0.04, m.leather, 0, -0.3, 0, this.cleaver);
     this.cleaverEdge = bx(0.015, 0.45, 0.035, glow(0xff8a2a, 1.2), 0.035, 0.03, 0, this.cleaver); this.cleaverEdge.castShadow = false;
+    this.root.scale.setScalar(1.12);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = o.castShadow !== false; });
     this.phase = 0; this.flash = 0; this.cloakVel = [0, 0, 0]; this.cloakAng = [0, 0, 0]; this.recoil = 0; this.aimYaw = 0; this.moveYaw = 0; this.squash = 0;
     this.meleeSwing = -1; this.meleeSide = 1;
@@ -155,6 +166,7 @@ export class RookModel {
       this.cloakVel[i] += ((target - this.cloakAng[i]) * 90 - this.cloakVel[i] * 12) * dt; this.cloakAng[i] += this.cloakVel[i] * dt;
       this.cloak[i].rotation.x = this.cloakAng[i] * (i === 0 ? 0.8 : 0.45);
     }
+    if (this.antTip) { const bl = (Math.sin(s.t * 3) > 0.85 ? 3.5 : 1.4); this.antTip.material.color.setRGB(0.36 * bl, 0.9 * bl, 1 * bl); }
     // core pulse + flash
     const pulse = 2.6 + Math.sin(s.t * 5) * 0.6 + (s.charge || 0) * 3;
     this.coreMat.color.setRGB(1 * pulse, 0.45 * pulse, 0.12 * pulse);

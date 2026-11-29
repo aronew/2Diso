@@ -46,6 +46,7 @@ export function floorTexture(pal, seed = 1, style = 'slab') {
       const seam = Math.min(lx, ly, s.w - 1 - lx, s.h - 1 - ly);
       if (seam < 3 && noise2(x * 0.7, y * 0.7, seed + 9) > 0.55) c = mix(c, grime, 0.35);
       if (style === 'grate' && lx > 2 && ly > 2 && lx < s.w - 3 && ly < s.h - 3 && (lx % 3 === 0)) c = mix(c, [0, 0, 0], 0.65);
+      if (pal.sand) { const sn = fbm(x * 0.04, y * 0.04, seed + 21, 3); if (sn > 0.6) c = mix(c, hex(sn > 0.66 ? pal.sand : pal.sandD), Math.min(1, (sn - 0.6) * 8) * 0.55); }
       p.set(x, y, c);
     }
     // carved inlay: concentric glyph ring / circuit lines

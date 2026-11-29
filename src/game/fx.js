@@ -8,8 +8,8 @@ function makePoints(additive) {
   geo.setAttribute('position', new THREE.BufferAttribute(pos, 3)); geo.setAttribute('color', new THREE.BufferAttribute(col, 4)); geo.setAttribute('size', new THREE.BufferAttribute(size, 1));
   const mat = new THREE.ShaderMaterial({
     transparent: true, depthWrite: false, blending: additive ? THREE.AdditiveBlending : THREE.NormalBlending,
-    vertexShader: `attribute vec4 color; attribute float size; varying vec4 vC; void main(){ vC = color; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = size; }`,
-    fragmentShader: `varying vec4 vC; void main(){ if (vC.a <= 0.01) discard; gl_FragColor = vC; }`,
+    vertexShader: `attribute vec4 color; attribute float size; varying vec4 vC; varying float vS; void main(){ vC = color; vS = size; vec4 mv = modelViewMatrix * vec4(position,1.); gl_Position = projectionMatrix * mv; gl_PointSize = size; }`,
+    fragmentShader: `varying vec4 vC; varying float vS; void main(){ if (vC.a <= 0.01) discard; if (vS >= 3.) { vec2 q = gl_PointCoord - 0.5; if (dot(q,q) > 0.25) discard; } gl_FragColor = vC; }`,
   });
   const pts = new THREE.Points(geo, mat); pts.frustumCulled = false; pts.layers.set(1); pts.renderOrder = additive ? 20 : 10;
   return { pts, geo, pos, col, size, n: 0 };

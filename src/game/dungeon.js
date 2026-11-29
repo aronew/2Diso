@@ -128,7 +128,7 @@ function decorate(r, rng, set, get, props, planet) {
   const clearOf = (px, pz, rad) => { for (let dz = -rad; dz <= rad; dz++) for (let dx = -rad; dx <= rad; dx++) { const t = get(px + dx, pz + dz); if (t !== TILE.FLOOR) return false; } return true; };
   const nearDoor = (px, pz) => { for (let dz = -3; dz <= 3; dz++) for (let dx = -3; dx <= 3; dx++) if (get(px + dx, pz + dz) === TILE.DOOR) return true; return false; };
   const addProp = (kind, px, pz, block = true) => { props.push({ kind, x: px + 0.5, z: pz + 0.5, room: r.id, block }); if (block) set(px, pz, TILE.LOW); };
-  const theme = { kharon: ['brazier', 'machineWreck', 'brokenPillar', 'pipes', 'banner', 'crate', 'barrel'], thessa: ['crystal', 'plant', 'console', 'brokenPillar', 'statue', 'lamp'], marrow: ['brazier', 'pipes', 'machineWreck', 'banner', 'barrel', 'obelisk'] }[planet] || ['crate'];
+  const theme = { kharon: ['brazier', 'machineWreck', 'brokenPillar', 'sand', 'statue', 'crate', 'barrel', 'sand'], thessa: ['crystal', 'plant', 'console', 'brokenPillar', 'statue', 'lamp'], marrow: ['brazier', 'pipes', 'machineWreck', 'banner', 'barrel', 'obelisk'] }[planet] || ['crate'];
   // perimeter pillars along back walls (monumental rhythm)
   if (r.type !== 'secret') for (let px = x + 2; px < x + w - 2; px += 4) { if (get(px, z + 1) === TILE.FLOOR && !nearDoor(px, z + 1) && get(px, z) === TILE.WALL) addProp(rng.chance(0.75) ? 'pillar' : 'brokenPillar', px, z + 1); }
   for (let pz = z + 2; pz < z + h - 2; pz += 4) { if (get(x + 1, pz) === TILE.FLOOR && !nearDoor(x + 1, pz) && get(x, pz) === TILE.WALL) addProp(rng.chance(0.5) ? 'pillar' : rng.pick(theme), x + 1, pz); }
@@ -156,6 +156,7 @@ function decorate(r, rng, set, get, props, planet) {
   if (r.type === 'start') { props.push({ kind: 'dropship', x: cx + 0.5, z: cz + 0.5, room: r.id }); }
   // ambient storytelling: remains of colonists in some rooms
   if (rng.chance(0.4) && r.type !== 'boss') { const px = rng.int(x + 2, x + w - 3), pz = rng.int(z + 2, z + h - 3); if (clearOf(px, pz, 0) && !nearDoor(px, pz)) addProp('skeleton', px, pz, false); }
+  if (planet === 'kharon') for (let i = 0; i < 6; i++) { const px = rng.int(x + 1, x + w - 2), pz = rng.int(z + 1, z + 3); if (get(px, pz) === TILE.FLOOR && !nearDoor(px, pz)) props.push({ kind: 'sand', x: px + 0.5, z: pz + 0.5, room: r.id, block: false }); }
   // corner decor
   for (const [px, pz] of [[x + 1, z + 1], [x + w - 2, z + 1], [x + 1, z + h - 2]]) if (get(px, pz) === TILE.FLOOR && !nearDoor(px, pz)) addProp(rng.pick(theme), px, pz);
 }

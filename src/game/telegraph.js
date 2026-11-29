@@ -12,8 +12,8 @@ void main(){
   if (inside < 0.5) discard;
   // diagonal hazard stripes in the unfilled region: non-colour cue for accessibility
   float stripe = step(0.5, fract((vUv.x + vUv.y) * 6. - uTime * 1.5));
-  float a = edge * 0.95 + fill * 0.42 + (1. - fill) * stripe * 0.10 + 0.06;
-  vec3 c = uCol * (edge > 0.5 ? 2.6 : 1.4) + (fill > 0.5 && uProg > 0.97 ? vec3(1.5) : vec3(0.));
+  float dith = step(0.5, fract((gl_FragCoord.x + gl_FragCoord.y) * 0.5)); float a = edge * 0.95 + fill * (0.18 + dith * 0.14) + (1. - fill) * stripe * 0.10 + 0.05;
+  vec3 c = uCol * (edge > 0.5 ? 1.6 : 0.9) + (edge > 0.5 && uProg > 0.97 ? vec3(0.6, 0.5, 0.4) : vec3(0.));
   gl_FragColor = vec4(c, a * uAlpha);
 }`;
 const SHAPE = { circle: 0, line: 1, cone: 2, square: 3 };

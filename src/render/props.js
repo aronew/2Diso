@@ -99,6 +99,38 @@ export function makeProp(kind, pal, rng) {
         const bulb = new THREE.Mesh(new THREE.OctahedronGeometry(0.07, 0), glow(col, 2.5)); bulb.position.copy(s.position); bulb.position.y = h; g.add(bulb); }
       out.light = { y: 0.6, color: col, intensity: 0.8, dist: 2.8 }; break;
     }
+    case 'sand': { // wind-blown sand drift piled against stone
+      const sm = toon(pal.sand || 0x9a8060), sd = toon(pal.sandD || 0x7a6248);
+      for (let i = 0; i < rng.int(2, 4); i++) { const r = rng.range(0.35, 0.7); const d = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), i ? sm : sd); d.scale.y = rng.range(0.25, 0.45); d.position.set(rng.range(-0.4, 0.4), 0, rng.range(-0.4, 0.4)); d.receiveShadow = true; d.castShadow = true; g.add(d); }
+      break;
+    }
+    // ---------- ship interior kit (The Last Ember) ----------
+    case 'holotable': {
+      g.add(cyl(1.1, 1.2, 0.7, 10, metalD, 0, 0.35, 0)); g.add(cyl(1.15, 1.15, 0.08, 10, metalL, 0, 0.72, 0)); g.add(glowOnly(cyl(0.95, 0.95, 0.03, 10, glow(0x5ce6ff, 0.9), 0, 0.77, 0)));
+      const holo = new THREE.Mesh(new THREE.IcosahedronGeometry(0.42, 1), glow(0x5ce6ff, 1.6, { transparent: true, opacity: 0.55, additive: true })); holo.position.y = 1.5; g.add(holo);
+      const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.015, 4, 24), glow(0xff9a3c, 2)); ring.position.y = 1.5; ring.rotation.x = 1.2; g.add(ring);
+      out.spin = [holo, ring]; out.light = { y: 1.6, color: 0x5ce6ff, intensity: 2.4, dist: 6 }; out.block = 1; break;
+    }
+    case 'chair': { g.add(box(0.5, 0.1, 0.5, metal, 0, 0.45, 0)); g.add(box(0.5, 0.6, 0.08, toon(0x6a1a24), 0, 0.8, -0.22)); g.add(cyl(0.05, 0.05, 0.4, 6, metalD, 0, 0.2, 0)); break; }
+    case 'table': { g.add(box(1.4, 0.08, 0.8, toon(0x4a3a2c), 0, 0.7, 0)); for (const sx of [-0.6, 0.6]) for (const sz of [-0.3, 0.3]) g.add(box(0.07, 0.7, 0.07, metalD, sx, 0.35, sz));
+      g.add(box(0.14, 0.12, 0.14, toon(0xd8d0c0), -0.3, 0.8, 0.1)); g.add(box(0.12, 0.1, 0.12, toon(0x8a6a3a), 0.35, 0.79, -0.1)); g.add(glowOnly(box(0.06, 0.12, 0.06, glow(0xffb060, 3), 0.05, 0.82, 0)));
+      out.light = { y: 1.0, color: 0xffb060, intensity: 0.8, dist: 2.5, flicker: 0.3 }; out.block = 1; break; }
+    case 'stool': { g.add(cyl(0.18, 0.18, 0.08, 6, toon(0x5a4632), 0, 0.42, 0)); g.add(cyl(0.04, 0.06, 0.4, 5, metalD, 0, 0.2, 0)); break; }
+    case 'bed': { g.add(box(0.9, 0.35, 1.9, metalD, 0, 0.18, 0)); g.add(box(0.85, 0.12, 1.8, toon(0xd8dce0), 0, 0.42, 0)); g.add(box(0.8, 0.1, 0.35, toon(0xeef0f2), 0, 0.52, -0.7)); g.add(box(0.86, 0.06, 1.0, toon(0x2c5a6a), 0, 0.5, 0.35)); out.block = 1; break; }
+    case 'scanner': { g.add(box(1.0, 0.3, 2.0, metalD, 0, 0.15, 0)); g.add(box(1.1, 0.12, 0.2, metal, 0, 1.6, 0)); for (const sx of [-0.5, 0.5]) g.add(box(0.1, 1.6, 0.14, metal, sx, 0.8, 0));
+      out.scan = glowOnly(box(0.9, 0.04, 0.08, glow(0x7cf2a0, 3), 0, 1.0, 0)); g.add(out.scan); g.add(box(0.8, 0.12, 1.8, toon(0xc8d0d4), 0, 0.36, 0));
+      out.light = { y: 1.2, color: 0x7cf2a0, intensity: 1.4, dist: 4 }; out.block = 1; break; }
+    case 'locker': { for (let i = 0; i < 3; i++) { g.add(box(0.42, 1.7, 0.45, toon(i === 1 ? 0x3a4a5a : 0x34404e), -0.44 + i * 0.44, 0.85, 0)); g.add(box(0.06, 0.12, 0.02, metalL, -0.34 + i * 0.44, 0.95, 0.23)); } out.block = 1; break; }
+    case 'bunk': { for (const y of [0.35, 1.25]) { g.add(box(0.9, 0.1, 1.9, metalD, 0, y, 0)); g.add(box(0.85, 0.1, 1.8, toon(y > 1 ? 0x5a3a3a : 0x3a4a3a), 0, y + 0.1, 0)); } for (const sx of [-0.42, 0.42]) for (const sz of [-0.9, 0.9]) g.add(box(0.06, 1.5, 0.06, metal, sx, 0.75, sz)); out.block = 1; break; }
+    case 'anvil': { g.add(box(0.5, 0.4, 0.5, metalD, 0, 0.2, 0)); g.add(box(0.9, 0.25, 0.4, metal, 0, 0.52, 0)); g.add(box(0.3, 0.15, 0.3, metal, 0.5, 0.58, 0)); g.add(box(0.06, 0.06, 0.5, toon(0x5a3a1a), -0.2, 0.7, 0.1)).rotation.y = 0.5; out.block = 1; break; }
+    case 'furnace': { g.add(box(1.4, 1.6, 1.0, stoneD, 0, 0.8, 0)); g.add(box(1.5, 0.2, 1.1, metal, 0, 1.7, 0)); g.add(box(0.4, 1.0, 0.4, metalD, 0.35, 2.2, -0.2)); g.add(glowOnly(box(0.8, 0.5, 0.05, glow(0xff7a2a, 3.2), 0, 0.6, 0.5)));
+      out.light = { y: 0.8, color: 0xff7a2a, intensity: 3.2, dist: 6, flicker: 0.25 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break; }
+    case 'rack': { g.add(box(1.6, 0.08, 0.3, metalD, 0, 1.6, 0)); g.add(box(1.6, 0.08, 0.3, metalD, 0, 0.9, 0)); for (const sx of [-0.75, 0.75]) g.add(box(0.08, 1.8, 0.3, metal, sx, 0.9, 0));
+      for (let i = 0; i < 3; i++) { g.add(box(0.1, 0.1, 0.8, metalD, -0.45 + i * 0.45, 1.25, 0.0)).rotation.x = Math.PI / 2; g.add(glowOnly(box(0.06, 0.06, 0.2, glow([0x5ce6ff, 0xff8a2a, 0xb48cff][i], 2.5), -0.45 + i * 0.45, 1.25, 0.12))); } out.block = 1; break; }
+    case 'generator': { g.add(box(1.2, 1.0, 1.0, metalD, 0, 0.5, 0)); g.add(cyl(0.35, 0.35, 1.1, 8, metal, 0, 0.55, 0)).rotation.z = Math.PI / 2; for (let i = 0; i < 4; i++) g.add(box(0.05, 0.6, 1.02, metalL, -0.45 + i * 0.3, 0.5, 0));
+      g.add(glowOnly(box(0.2, 0.08, 0.02, glow(0x7cf2a0, 2.5), 0.3, 0.85, 0.51))); out.emit = { type: 'sparks', y: 1.0 }; out.block = 1; break; }
+    case 'cargo': { const cols = [0x5a3a2a, 0x2c4a5a, 0x4a4a2a]; for (let i = 0; i < 3; i++) { const c = box(0.9, 0.8, 0.9, toon(cols[i]), (i % 2) * 0.95 - 0.45, 0.4 + (i === 2 ? 0.8 : 0), i === 2 ? 0 : 0.1); c.rotation.y = rng.range(-0.1, 0.1); g.add(c); g.add(box(0.92, 0.06, 0.92, metalD, c.position.x, c.position.y + 0.3, c.position.z)); } out.block = 1; break; }
+    case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
     case 'skeleton': { // dead colonist remains with emergency beacon
       const bone = toon(0xb8b0a0);
       g.add(box(0.5, 0.12, 0.25, bone, 0, 0.06, 0)); g.add(box(0.18, 0.16, 0.18, bone, 0.35, 0.08, 0.05)); g.add(box(0.5, 0.06, 0.06, bone, -0.3, 0.03, 0.2)).rotation.y = 0.4;

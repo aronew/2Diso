@@ -23,6 +23,9 @@ export class Pipeline {
     const opt = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType };
     this.rtMain = new THREE.WebGLRenderTarget(this.W, this.H, { ...opt, depthTexture: new THREE.DepthTexture(this.W, this.H) });
     this.rtNormal = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
+    // character mask (R = hero, G = enemies/NPCs) with its own depth: exterior outlines, rim light, x-ray
+    this.rtMask = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
+    this.maskHero = new THREE.MeshBasicMaterial({ color: 0xff0000 }); this.maskOther = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
     const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType };
     this.bloomA = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
     this.bloomB = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
@@ -43,11 +46,11 @@ export class Pipeline {
     this.finalMat = new THREE.ShaderMaterial({
       vertexShader: VS,
       uniforms: {
-        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture },
+        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture }, tMask: { value: this.rtMask.texture }, tMaskDepth: { value: this.rtMask.depthTexture }, uOutline: { value: new THREE.Color(0x05060c) }, uContrast: { value: 1.12 },
         tBloom1: { value: this.bloomB.texture }, tBloom2: { value: this.bloomD.texture },
         uRes: { value: new THREE.Vector2(this.W, this.H) }, uView: { value: new THREE.Vector2(LOGICAL_W, LOGICAL_H) },
         uOffset: { value: new THREE.Vector2() }, uDepthRange: { value: 100 }, uTime: { value: 0 },
-        uBloom: { value: 0.9 }, uExposure: { value: 1.0 }, uVoid: { value: new THREE.Color(0x03050c) }, uVoidDepth: { value: 5 },
+        uBloom: { value: 1.0 }, uExposure: { value: 1.0 }, uVoid: { value: new THREE.Color(0x03050c) }, uVoidDepth: { value: 5 },
         uFlash: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uVignette: { value: 0.55 }, uHurt: { value: 0 },
         uGradeShadow: { value: new THREE.Color(0x0b1424) }, uGradeHigh: { value: new THREE.Color(0xfff1df) }, uSat: { value: 1.08 }, uDither: { value: 1 },
         uChroma: { value: 0 },
@@ -55,7 +58,7 @@ export class Pipeline {
         uMist: { value: new THREE.Color(0x0e2a3a) }, uMistAmt: { value: 0.0 },
       },
       fragmentShader: `
-      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2;
+      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2, tMask, tMaskDepth; uniform vec3 uOutline; uniform float uContrast;
       uniform vec2 uRes, uView, uOffset; uniform float uDepthRange, uTime, uBloom, uExposure, uVoidDepth, uFlash, uVignette, uHurt, uSat, uDither, uChroma;
       uniform vec3 uVoid, uFlashColor, uGradeShadow, uGradeHigh, uCamPos, uRight, uUp, uFwd, uMist; uniform vec2 uHalf; uniform float uNear, uMistAmt;
       varying vec2 vUv;
@@ -85,6 +88,28 @@ export class Pipeline {
           float ne = max(1. - dot(n, nu), 1. - dot(n, nl));
           if (ne > 0.25 && abs(du - d) < thr*2.) col *= 1.32;
         }
+        // --- character silhouettes: exterior 1px outline, top rim light, x-ray when occluded ---
+        vec2 mk = texture2D(tMask, uv).rg; float md = texture2D(tMaskDepth, uv).r;
+        float isChar = max(mk.r, mk.g);
+        if (isChar > 0.5) {
+          bool hidden = md > d + thr * 3.;
+          if (hidden) col = mix(col, mk.r > 0.5 ? vec3(0.75,0.12,0.16) : vec3(0.5,0.18,0.1), 0.45);
+          else {
+            float mUp = max(texture2D(tMask, uv + vec2(0., px.y)).r, texture2D(tMask, uv + vec2(0., px.y)).g);
+            float mUp2 = max(texture2D(tMask, uv + vec2(0., px.y*2.)).r, texture2D(tMask, uv + vec2(0., px.y*2.)).g);
+            if (mUp < 0.5) col = col * 1.45 + vec3(0.06, 0.07, 0.09);
+            else if (mUp2 < 0.5) col = col * 1.15 + vec3(0.02);
+          }
+        } else {
+          float n1 = max(texture2D(tMask, uv + vec2(px.x,0.)).r, texture2D(tMask, uv + vec2(px.x,0.)).g);
+          float n2 = max(texture2D(tMask, uv - vec2(px.x,0.)).r, texture2D(tMask, uv - vec2(px.x,0.)).g);
+          float n3 = max(texture2D(tMask, uv + vec2(0.,px.y)).r, texture2D(tMask, uv + vec2(0.,px.y)).g);
+          float n4 = max(texture2D(tMask, uv - vec2(0.,px.y)).r, texture2D(tMask, uv - vec2(0.,px.y)).g);
+          if (max(max(n1,n2),max(n3,n4)) > 0.5) {
+            float nd = min(min(texture2D(tMaskDepth, uv + vec2(px.x,0.)).r, texture2D(tMaskDepth, uv - vec2(px.x,0.)).r), min(texture2D(tMaskDepth, uv + vec2(0.,px.y)).r, texture2D(tMaskDepth, uv - vec2(0.,px.y)).r));
+            if (nd <= d + thr * 3.) col = mix(col, uOutline, 0.88);
+          }
+        }
         // --- void fog: anything far below the play surface fades into the abyss ---
         vec2 ndc = uv * 2. - 1.;
         vec3 wp = uCamPos + uRight * ndc.x * uHalf.x + uUp * ndc.y * uHalf.y + uFwd * (uNear + d * uDepthRange);
@@ -94,8 +119,9 @@ export class Pipeline {
         float mist = (sin(wp.x*0.35 + uTime*0.25) * sin(wp.z*0.3 - uTime*0.18) * 0.5 + 0.5) * (1. - smoothstep(0.0, 1.6, wp.y));
         col = mix(col, uMist, mist * uMistAmt * (1. - vf));
         // --- bloom ---
-        vec3 bl = texture2D(tBloom1, vUv * (uView/uRes) + (uOffset + ${MARGIN}.)/uRes).rgb * 0.7 + texture2D(tBloom2, vUv * (uView/uRes) + (uOffset + ${MARGIN}.)/uRes).rgb * 1.1;
-        col += bl * uBloom;
+        vec3 bl = texture2D(tBloom1, uv).rgb * 0.7 + texture2D(tBloom2, uv).rgb * 1.1; // sampled on the low-res grid
+        bl = max(floor(bl * uBloom * 28. + 0.5 + bayer(tp)) / 28., 0.); // fine, dithered steps on the pixel grid
+        col += bl;
         col *= uExposure;
         col = aces(col);
         // --- grade: lift shadows to navy, warm highlights, saturation ---
@@ -108,6 +134,7 @@ export class Pipeline {
         col = mix(col, vec3(0.55,0.02,0.04), uHurt * smoothstep(0.15, 0.7, length(q)) * 0.65);
         col = mix(col, uFlashColor, uFlash);
         col = pow(max(col, 0.), vec3(1./2.2));
+        col = clamp((col - 0.42) * uContrast + 0.42, 0., 1.);
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
         col += bayer(tp) * uDither / 40.;
         col = floor(col * 40. + 0.5) / 40.;
@@ -139,6 +166,11 @@ export class Pipeline {
     const fogSave = scene.fog; scene.fog = null;
     r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1); r.clear(); r.render(scene, camera);
     scene.overrideMaterial = null; scene.background = bg; scene.fog = fogSave; camera.layers.enable(1);
+    // character mask: hero (layer 2) red, others (layer 3) green
+    scene.background = null; r.setRenderTarget(this.rtMask); r.setClearColor(0x000000, 1); r.clear();
+    camera.layers.set(2); scene.overrideMaterial = this.maskHero; r.render(scene, camera);
+    camera.layers.set(3); scene.overrideMaterial = this.maskOther; r.render(scene, camera);
+    scene.overrideMaterial = null; scene.background = bg; camera.layers.set(0); camera.layers.enable(1);
     // bloom chain
     this.brightMat.uniforms.tSrc.value = this.rtMain.texture; this.brightMat.uniforms.uThresh.value = post.bloomThreshold ?? 0.9; this.blit(this.brightMat, this.bloomA);
     const bu = this.blurMat.uniforms;
@@ -151,7 +183,7 @@ export class Pipeline {
     bu.tSrc.value = this.bloomC.texture; bu.uDir.value.set(0, 2 / this.bloomC.height); this.blit(this.blurMat, this.bloomD); // D = wide bloom
     // final
     const u = this.finalMat.uniforms;
-    u.uOffset.value.set(post.offX || 0, post.offY || 0); u.uDepthRange.value = camera.far - camera.near; u.uTime.value = post.time || 0;
+    u.uOffset.value.set(post.subpixel ? post.offX || 0 : 0, post.subpixel ? post.offY || 0 : 0); if (post.contrast) u.uContrast.value = post.contrast; u.uDepthRange.value = camera.far - camera.near; u.uTime.value = post.time || 0;
     u.uBloom.value = post.bloom ?? 0.9; u.uExposure.value = post.exposure ?? 1; u.uVoidDepth.value = post.voidDepth ?? 5;
     u.uCamPos.value.copy(camera.position); u.uNear.value = camera.near; u.uHalf.value.set(camera.right, camera.top);
     u.uRight.value.set(1, 0, 0).applyQuaternion(camera.quaternion); u.uUp.value.set(0, 1, 0).applyQuaternion(camera.quaternion); u.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
@@ -163,8 +195,10 @@ export class Pipeline {
 }
 
 // Isometric orthographic camera with pixel-grid snapping (removes texel crawl when moving).
+export function markCharacter(root, layer) { root.traverse((o) => { if (o.isMesh) o.layers.enable(layer); }); }
 export class IsoCamera {
   constructor() {
+    this.subpixel = false;
     const hw = LOGICAL_W / PPU / 2 + MARGIN / PPU, hh = LOGICAL_H / PPU / 2 + MARGIN / PPU;
     this.cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 1, 120);
     this.elev = THREE.MathUtils.degToRad(30); this.azim = THREE.MathUtils.degToRad(45);
@@ -191,12 +225,12 @@ export class IsoCamera {
   toScreen(v, out = { x: 0, y: 0 }) {
     const p = v.clone().project(this.cam);
     const hw = LOGICAL_W / 2 + MARGIN, hh = LOGICAL_H / 2 + MARGIN;
-    out.x = (p.x * hw + hw) - MARGIN - this.offX; out.y = (-p.y * hh + hh) - MARGIN + this.offY; return out;
+    out.x = (p.x * hw + hw) - MARGIN - (this.subpixel ? this.offX : 0); out.y = (-p.y * hh + hh) - MARGIN + (this.subpixel ? this.offY : 0); return out;
   }
   // logical screen pixel -> ground point at height y
   toGround(sx, sy, h = 0) {
     const hw = LOGICAL_W / 2 + MARGIN, hh = LOGICAL_H / 2 + MARGIN;
-    const nx = (sx + MARGIN + this.offX - hw) / hw, ny = -((sy + MARGIN - this.offY - hh) / hh);
+    const ox = this.subpixel ? this.offX : 0, oy = this.subpixel ? this.offY : 0; const nx = (sx + MARGIN + ox - hw) / hw, ny = -((sy + MARGIN - oy - hh) / hh);
     const o = new THREE.Vector3(nx, ny, -1).unproject(this.cam), o2 = new THREE.Vector3(nx, ny, 1).unproject(this.cam);
     const d = o2.sub(o); const t = (h - o.y) / d.y; return o.addScaledVector(d, t);
   }

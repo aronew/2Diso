@@ -332,11 +332,15 @@ export class Game {
       if (em.type === 'sparks' && em.acc > 0.8 + Math.random()) { em.acc = 0; this.fx.sparks(em.x, em.y, em.z, 5, [1, 0.6, 0.2], 3); } }
     for (const s of this.level.sway) s.rotation.y = Math.sin(this.time * 1.3 + s.id) * 0.12;
     if (this.level.floaters) for (const f of this.level.floaters) f.g.position.y = f.y + Math.sin(this.time * 0.5 + f.ph) * 0.3;
+    if (this.level.spin) for (const o of this.level.spin) o.rotation.y += dt * 0.6;
+    if (this.level.scan) for (const o of this.level.scan) o.position.y = 0.6 + (Math.sin(this.time * 1.5) * 0.5 + 0.5) * 0.9;
+    if (this.level.blink) this.level.blink.forEach((o, i) => { o.visible = Math.sin(this.time * 3 - i * 0.7) > 0.3; });
+    if (this.level.areas) { const a = this.level.areas.find(([, x, z, w, h]) => pl.pos.x >= x && pl.pos.x < x + w && pl.pos.z >= z && pl.pos.z < z + h); const name = a ? a[0] : null; if (name && name !== this.areaName) { this.areaName = name; this.ui.areaTitle(name); } }
     for (const it of this.level.interact) { if (it.gem) { it.gem.rotation.y += dt; it.gem.position.y = 1.8 + Math.sin(this.time * 2) * 0.1; } }
     if (this.dpsLog) { this.dpsLog = this.dpsLog.filter((d) => this.time - d[0] < 3); this.labDps = this.dpsLog.reduce((a, d) => a + d[1], 0) / 3; }
     // texts
     for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
-    this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time;
+    this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time; if (this.level.underlay) this.level.underlay.uniforms.uT.value = this.time;
     this.planetMat.uniforms.uT.value = this.time;
     // interaction prompt
     this.nearInteract = null; if (!pl.dead) { let bd = 1.8; for (const it of this.level.interact) { if (it.used || it.passive) continue; const d = Math.hypot(it.x - pl.pos.x, it.z - pl.pos.z); if (d < bd) { bd = d; this.nearInteract = it; } } }
@@ -369,6 +373,6 @@ export class Game {
   render() {
     const p = this.post || { clear: 0x020309 }; const pl = this.player;
     const lowHp = pl && this.mode !== 'title' && pl.hp < pl.maxHp * 0.3 ? (0.25 + Math.sin(this.realTime * 6) * 0.15) : 0;
-    this.pipe.render(this.scene, this.iso.cam, { ...p, offX: this.iso.offX, offY: this.iso.offY, time: this.time, flash: this.flashA, flashColor: this.flashCol, hurt: Math.max(this.hurtPulse * 0.8, lowHp), chroma: this.hurtPulse > 0.5 ? 1 : 0 });
+    this.pipe.render(this.scene, this.iso.cam, { ...p, subpixel: this.iso.subpixel, offX: this.iso.offX, offY: this.iso.offY, time: this.time, flash: this.flashA, flashColor: this.flashCol, hurt: Math.max(this.hurtPulse * 0.8, lowHp), chroma: this.hurtPulse > 0.5 ? 1 : 0 });
   }
 }

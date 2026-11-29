@@ -3,6 +3,7 @@ import { World, T } from './world.js';
 import { makeProp } from '../render/props.js';
 import { glow, toon } from '../render/materials.js';
 import { RNG } from '../core/rng.js';
+import { markCharacter } from '../render/pipeline.js';
 import { PAL } from '../data/palettes.js';
 // Builds playable spaces: procedural dungeons, The Last Ember hub, and the training deck.
 
@@ -23,6 +24,7 @@ export function buildDungeonLevel(game, d) {
   lv.barrierMat = bm;
   // a few scattered landmark obelisks floating in the void for depth/parallax
   addVoidDressing(game, lv, rng, d.W, d.H);
+  addUnderlay(game, lv, d.planet, d.W, d.H);
   return lv;
 }
 
@@ -30,7 +32,7 @@ export function barrierMaterial() {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float uT; varying vec2 vUv; void main(){ float scan = step(0.5, fract(vUv.y*9. - uT*2.)); float edge = step(0.92, vUv.y) + step(vUv.y, 0.04);
-      float a = (0.18 + scan*0.22) * (1.-vUv.y*0.6) + edge*0.8; gl_FragColor = vec4(vec3(1.6,0.25,0.3)*a, 1.); }` });
+      float side = step(0.94, vUv.x) + step(vUv.x, 0.06); float a = (0.05 + scan*0.07) * (1.-vUv.y*0.7) + (edge + side)*0.7; gl_FragColor = vec4(vec3(1.3,0.12,0.18)*a, 1.); }` });
 }
 function placeProp(game, lv, p, rng) {
   const W = lv.world, pal = lv.pal;
@@ -41,6 +43,10 @@ function placeProp(game, lv, p, rng) {
   if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0);
   if (pr.emit) lv.emitters.push({ ...pr.emit, x: p.x, z: p.z, acc: Math.random() });
   if (pr.sway) lv.sway.push(pr.sway);
+  if (pr.spin) (lv.spin ||= []).push(...pr.spin);
+  if (pr.scan) (lv.scan ||= []).push(pr.scan);
+  if (pr.blink) (lv.blink ||= []).push(pr.blink);
+  if (p.rot !== undefined) pr.obj.rotation.y = p.rot;
   if (pr.explosive) lv.interact.push({ kind: 'barrel', x: p.x, z: p.z, obj: pr.obj, hp: 20, passive: true });
 }
 
@@ -76,14 +82,14 @@ function placeInteractable(game, lv, p, rng) {
   switch (p.kind) {
     case 'shrine': { box(1.2, 0.3, 1.2, toon(lv.pal.wall[3]), 0, 0.15, 0); box(0.6, 1.1, 0.6, toon(lv.pal.wall[4]), 0, 0.85, 0); it.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glow(0x7cf2a0, 3)); it.gem.position.y = 1.8; g.add(it.gem);
       game.lights.addStatic(p.x, 1.8, p.z, 0x7cf2a0, 2.5, 6); it.label = 'Ember Shrine: restore 40% HP'; break; }
-    case 'vendor': { const npc = npcModel(NPCS.pell.colors); g.add(npc); box(1.6, 0.8, 0.6, toon(0x3a2e24), 0, 0.4, 0.8); box(1.7, 0.08, 0.7, toon(0x5a4632), 0, 0.82, 0.8); box(0.3, 0.3, 0.3, glow(0xffd36a, 1.5), -0.4, 1.0, 0.8);
+    case 'vendor': { const npc = npcModel(NPCS.pell.colors); markCharacter(npc, 3); g.add(npc); box(1.6, 0.8, 0.6, toon(0x3a2e24), 0, 0.4, 0.8); box(1.7, 0.08, 0.7, toon(0x5a4632), 0, 0.82, 0.8); box(0.3, 0.3, 0.3, glow(0xffd36a, 1.5), -0.4, 1.0, 0.8);
       game.lights.addStatic(p.x, 2, p.z + 0.8, 0xffb060, 2.2, 5, 0.1); it.label = 'Pell\'s Drop-Cache: trade Ash'; break; }
     case 'chest': { const c = toon(p.rare ? 0x5a3a6a : 0x3a4a5a); box(1.0, 0.55, 0.65, c, 0, 0.28, 0); it.lid = box(1.04, 0.16, 0.7, toon(0x2a2e36), 0, 0.62, 0); it.glowM = glow(p.rare ? 0xb48cff : 0xffd36a, 2.5); box(0.7, 0.06, 0.02, it.glowM, 0, 0.4, 0.34);
       game.lights.addStatic(p.x, 0.8, p.z, p.rare ? 0xb48cff : 0xffd36a, 1.6, 3.5); it.label = p.rare ? 'Sealed Relic Cache' : 'Salvage Cache'; break; }
     case 'terminal': { const pr = makeProp('console', lv.pal, rng); g.add(pr.obj); game.lights.addStatic(p.x, 1.2, p.z, acc, 1.5, 4, 0.2); it.label = 'Colony Terminal: recover memory'; break; }
     case 'dropship': { buildDropship(g, lv.pal); game.lights.addStatic(p.x, 2.5, p.z, 0xffb060, 2, 7); it.label = p.label || 'Dropship: return to The Last Ember'; break; }
     case 'station': { const pr = makeProp(p.model || 'console', lv.pal, rng); g.add(pr.obj); if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0); it.label = p.label; break; }
-    case 'npc': { const npc = npcModel(NPCS[p.npc].colors); g.add(npc); it.npcModel = npc; it.label = NPCS[p.npc].name + ' - ' + NPCS[p.npc].role; g.rotation.y = p.rot || 0; break; }
+    case 'npc': { const npc = npcModel(NPCS[p.npc].colors); markCharacter(npc, 3); g.add(npc); it.npcModel = npc; it.label = NPCS[p.npc].name + ' - ' + NPCS[p.npc].role; g.rotation.y = p.rot || 0; break; }
     case 'dummy': { const mat = toon(0x8a7a5a); box(0.1, 1.0, 0.1, toon(0x3a2a1a), 0, 0.5, 0); box(0.5, 0.6, 0.3, mat, 0, 1.1, 0); box(0.3, 0.3, 0.3, mat, 0, 1.55, 0); box(0.9, 0.1, 0.1, toon(0x3a2a1a), 0, 1.2, 0); it.label = 'Training Dummy'; it.passive = true; break; }
   }
   if (p.block !== false && p.kind !== 'dummy') lv.world.set(Math.floor(p.x), Math.floor(p.z), T.LOW);
@@ -100,6 +106,41 @@ export function buildDropship(g, pal) {
   b(1.0, 0.06, 1.2, dark, 0, 0.45, 1.8, 0.4);
 }
 
+// Biome layer beneath the platforms: drowned sea (Thessa), lava sea (Marrow), dust canyon (Kharon)
+function addUnderlay(game, lv, planet, W, H) {
+  const geo = new THREE.PlaneGeometry(W + 80, H + 80); geo.rotateX(-Math.PI / 2);
+  const common = `varying vec3 vW; void main(){ vec4 w = modelMatrix * vec4(position,1.); vW = w.xyz; gl_Position = projectionMatrix * viewMatrix * w; }`;
+  const noise = `float h(vec2 p){ return fract(sin(dot(p, vec2(127.1,311.7)))*43758.5453); }
+    float n(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.-2.*f); return mix(mix(h(i),h(i+vec2(1,0)),f.x), mix(h(i+vec2(0,1)),h(i+vec2(1,1)),f.x), f.y); }`;
+  let mat, y, layer = 1;
+  if (planet === 'thessa') {
+    y = -0.42; layer = 0;
+    mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
+      void main(){ vec2 p = floor(vW.xz * 8.) / 8.; // texel-snapped (16 texel/unit) to stay on the pixel grid
+        float c1 = n(p * 0.9 + vec2(uT * 0.25, uT * 0.1)), c2 = n(p * 1.3 - vec2(uT * 0.18, -uT * 0.22));
+        float caustic = smoothstep(0.46, 0.5, abs(c1 - c2) < 0.05 ? 0.5 : 0.) ;
+        float band = step(0.93, fract((c1 + c2) * 3. + uT * 0.15));
+        vec3 deep = vec3(0.004, 0.035, 0.05), teal = vec3(0.02, 0.16, 0.19);
+        vec3 col = mix(deep, teal, n(p * 0.2 + uT * 0.03)) + vec3(0.12, 0.55, 0.6) * band * 0.3;
+        float spark = step(0.9993, h(floor(vW.xz * 8.) + floor(uT * 2.)));
+        gl_FragColor = vec4(col + vec3(0.6,1.4,1.6) * spark, 1.); }` });
+  } else if (planet === 'marrow') {
+    y = -7;
+    mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
+      void main(){ vec2 p = floor(vW.xz * 4.) / 4.; float a = n(p * 0.25 + vec2(uT * 0.04, 0.)), b = n(p * 0.6 - vec2(0., uT * 0.07));
+        float crust = step(0.62, a * 0.6 + b * 0.5); float hot = pow(1. - abs(a - b), 4.);
+        vec3 col = mix(vec3(1.5, 0.42, 0.08) * (0.5 + hot * 0.9), vec3(0.09, 0.025, 0.02), crust * 0.85);
+        gl_FragColor = vec4(floor(col * 12.) / 12., 1.); }` });
+  } else {
+    y = -9;
+    mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
+      void main(){ vec2 p = floor(vW.xz * 4.) / 4.; float d = n(p * 0.08 + vec2(uT * 0.03, uT * 0.012)) * 0.65 + n(p * 0.22 - uT * 0.02) * 0.35;
+        float band = step(0.5, fract(d * 5.)); // contour bands = drifting dust strata
+        vec3 col = mix(vec3(0.012, 0.009, 0.007), vec3(0.06, 0.038, 0.022), smoothstep(0.4, 0.85, d)) * (0.85 + band * 0.15);
+        gl_FragColor = vec4(col, 1.); }` });
+  }
+  const m = new THREE.Mesh(geo, mat); m.position.set(W / 2, y, H / 2); m.layers.set(layer); m.receiveShadow = false; game.scene.add(m); lv.props.push(m); lv.underlay = mat;
+}
 function addVoidDressing(game, lv, rng, W, H) {
   const pal = lv.pal; const stone = toon(pal.wall[2]), stoneL = toon(pal.wall[3]);
   for (let i = 0; i < 26; i++) {
@@ -139,7 +180,7 @@ export function buildHubLevel(game, save) {
   // grate floor variety
   for (let z = 0; z < Hd; z++) for (let x = 0; x < Wd; x++) W.tag[z * Wd + x] = ((x >> 2) + (z >> 2)) % 3 === 0 ? 1 : 0;
   // mess tables (low)
-  for (const [x, z] of [[25, 16], [25, 20], [37, 16], [37, 20]]) { W.set(x, z, T.LOW); W.set(x + 1, z, T.LOW); }
+  
   const lv = { world: W, pal, props: [], interact: [], emitters: [], sway: [], barriers: new Map(), kind: 'hub' };
   W.build({ plate: true });
   const rng = new RNG(77);
@@ -157,14 +198,31 @@ export function buildHubLevel(game, save) {
   P('console', 26.5, 7.5); P('console', 37.5, 7.5); P('crate', 22.5, 41.5); P('crate', 23.5, 40.5); P('barrel', 41.5, 41.5); P('crate', 41.5, 29.5); P('barrel', 22.5, 29.5);
   P('pipes', 46.5, 13.5); P('pipes', 59.5, 13.5); P('vent', 55.5, 20.5); P('brazier', 3.5, 13.5); P('crate', 17.5, 22.5); P('banner', 32, 12.5);
   P('lamp', 3.5, 36.5); P('console', 4.5, 27.5); P('crate', 60.5, 36.5); P('plant', 46.5, 36.5); P('lamp', 60.5, 27.5);
+  const R = (kind, x, z, rot) => placeProp(game, lv, { kind, x, z, rot }, rng);
+  // bridge: star-chart holotable, command chair, window consoles
+  R('holotable', 32, 7.5); R('chair', 34.5, 6.5, -0.8); R('console', 24.5, 4.5); R('console', 39.5, 4.5); R('locker', 42, 8.5, -Math.PI / 2);
+  // forge & armory
+  R('furnace', 4.5, 19.5, Math.PI / 2); R('anvil', 8.5, 20.5, 0.3); R('rack', 16.5, 13.5); R('rack', 12, 13.5); R('cargo', 17, 21);
+  // engineering
+  R('generator', 47.5, 20.5); R('generator', 60, 21, Math.PI / 2); R('pipes', 53.5, 13.5);
+  // medbay
+  R('scanner', 5.5, 31, 0); R('bed', 13.5, 28.5); R('bed', 16.5, 28.5); R('locker', 4, 35.5, Math.PI / 2); R('plant', 17.5, 35.5);
+  // crew quarters & mess
+  R('bunk', 47, 28.5); R('bunk', 50, 28.5); R('locker', 59.5, 33, -Math.PI / 2); R('table', 55.5, 34.5);
+  for (const [x, z] of [[24.5, 15.5], [27.5, 15.5], [24.5, 19.5], [27.5, 19.5], [36.5, 15.5], [39.5, 15.5], [36.5, 19.5], [39.5, 19.5]]) R('stool', x, z);
+  // hangar: cargo, landing lights along the pad
+  R('cargo', 23.5, 32); R('cargo', 40.5, 33); R('generator', 41.5, 38.5);
+  for (let x = 26; x < 39; x += 3) { R('landingLight', x + 0.5, 41.5); }
   // reactor core in engineering — scales with reactor upgrades
   const core = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 8), glow(0xff8a2a, 1.6 + save.reactor * 0.7)); core.position.set(56.5, 1.2, 18.5); game.scene.add(core); lv.props.push(core); W.set(56, 18, T.LOW); W.set(57, 18, T.LOW); W.set(56, 19, T.LOW); W.set(57, 19, T.LOW);
   for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 4, 16), toon(0x6a7a8a)); ring.rotation.x = Math.PI / 2; ring.position.set(56.5, 0.4 + i * 0.8, 18.5); game.scene.add(ring); lv.props.push(ring); }
   game.lights.addStatic(56.5, 1.5, 18.5, 0xff8a2a, 3 + save.reactor, 8, 0.08); lv.reactor = core;
   // ambient ship lights
-  for (const [x, z, c] of [[32, 18, 0xffb878], [11, 18, 0xff9a5a], [53, 18, 0x5ce6ff], [11, 32, 0x9ae8ff], [53, 32, 0xb8a0ff], [32, 34, 0xffd0a0], [32, 6, 0x5ce6ff]]) game.lights.addStatic(x, 2.6, z, c, 1.6, 10);
+  for (const [x, z, c] of [[32, 18, 0xffc890], [11, 18, 0xff9a5a], [53, 18, 0x7ad8ff], [11, 32, 0xa8f0e0], [53, 32, 0xffc8a0], [32, 34, 0xffd8b0], [32, 6, 0x7ae8ff], [28, 22, 0xffb070], [36, 22, 0xffb070]]) game.lights.addStatic(x, 2.8, z, c, 2.4, 11);
+  for (const [x, z] of [[26, 17.5], [38, 17.5]]) { R('table', x, z); }
   lv.spawn = { x: 32, z: 30 };
   lv.planetView = true;
+  lv.areas = [['BRIDGE', 20, 1, 24, 10], ['MESS HALL', 21, 11, 22, 15], ['FORGE & ARMORY', 2, 12, 18, 12], ['ENGINEERING', 44, 12, 18, 12], ['MEDBAY', 2, 26, 18, 12], ['CREW QUARTERS', 44, 26, 18, 12], ['HANGAR', 20, 27, 24, 17]];
   return lv;
 }
 

@@ -22,6 +22,7 @@ export class GameUI {
   blocking() { return !!(this.menu && this.menu.pause !== false) || this.g.mode === 'title'; }
   inputCaptured() { return !!this.menu || this.fade > 0.5; }
   banner(title, sub, dur = 2.6) { this.banners.push({ title, sub, t: 0, dur }); }
+  areaTitle(name) { this.area = { name, t: 0 }; }
   toast(msg, col = UI.ink) { this.toasts.push({ msg, col, t: 0 }); if (this.toasts.length > 4) this.toasts.shift(); }
   bossIntro(name, title) { this.bossName = name; this.bossTitle = title; this.bossT = 0; }
   fadeTo(cb) { this.fadeTarget = 1; this.fadeCb = cb; }
@@ -219,6 +220,7 @@ export class GameUI {
     if (g.level && g.player) { this.drawWorldText(); this.drawHUD(); }
     for (const [i, b] of this.banners.entries()) this.drawBanner(b, i);
     this.drawToasts(); this.drawLoot();
+    if (this.area && g.mode === 'hub') { this.area.t += 1 / 60; const a = Math.min(1, this.area.t * 3, (3 - this.area.t) * 2); if (a > 0) { this.x.globalAlpha = a; font.draw(this.x, this.area.name, W / 2, 16, UI.ink, 1, 'center'); this.x.fillStyle = UI.orange; this.x.fillRect(W / 2 - 20, 26, 40, 1); font.draw(this.x, 'THE LAST EMBER', W / 2, 30, UI.faint, 1, 'center'); this.x.globalAlpha = 1; } }
     if (this.minimapOpen && g.mode === 'run' && !this.menu) this.drawMap(true);
     this.drawMenu(); this.drawFade(); this.drawCursor();
   }
@@ -244,7 +246,7 @@ export class GameUI {
     this.bar(44, 23, 108, 6, pl.hp / pl.maxHp, pl.hp < pl.maxHp * 0.3 && Math.sin(this.t * 10) > 0 ? '#ff4a5a' : '#c22a3c', '#2a0c12', Math.round(pl.maxHp / 20), this.ghostHp / pl.maxHp);
     // ash core gauge + dash pips
     const ashFull = pl.ash >= TUNING.specialCost; this.bar(44, 33, 70, 3, pl.ash / TUNING.ashMax, ashFull ? (Math.sin(this.t * 8) > 0 ? '#ffd36a' : '#ff9a3c') : '#d9822b', '#1c1008');
-    f.draw(x, ashFull ? 'Q PULSE' : 'ASH', 118, 31, ashFull ? UI.orange : UI.faint);
+    f.draw(x, ashFull ? 'PULSE' : 'ASH', 120, 31, ashFull ? UI.orange : UI.faint);
     for (let i = 0; i < TUNING.dashCharges; i++) { const full = i < pl.dashCharges; const px = 44 + i * 9; x.fillStyle = '#000'; x.fillRect(px - 1, 39, 8, 5); x.fillStyle = full ? UI.cyan : '#163040'; x.fillRect(px, 40, 6, 3); if (!full && i === pl.dashCharges) { x.fillStyle = '#2a6a80'; x.fillRect(px, 40, Math.round(6 * pl.dashRe / TUNING.dashRecharge), 3); } }
     if (g.run) { f.draw(x, 'FLASK ' + g.run.flasks, 152, 39, g.run.flasks ? UI.green : UI.faint, 1, 'right'); }
     // --- weapon panel (bottom-right)
@@ -260,12 +262,12 @@ export class GameUI {
       const o = pl.loadout[1 - pl.slot]; if (o) f.draw(x, 'TAB ' + WEAPONS[o.kind].name.split(' ')[1], wx + 152, wy + 26, UI.faint, 1, 'right');
     }
     // --- run info (top-right) + minimap
-    if (g.run) { this.drawMap(false); f.draw(x, Math.floor(g.run.ash) + ' ASH', W - 10, 86, UI.orange, 1, 'right'); f.draw(x, g.run.scrapGained + ' SCRAP', W - 10, 96, UI.dim, 1, 'right');
+    if (g.run) { this.drawMap(false); this.panel(W - 96, 102, 88, 26); f.draw(x, Math.floor(g.run.ash) + ' ASH', W - 14, 107, UI.orange, 1, 'right'); f.draw(x, g.run.scrapGained + ' SCRAP', W - 14, 117, UI.ink, 1, 'right');
       const fr = g.run.mods.fragments; fr.forEach((fg, i) => { const ex = 10 + i * 9, ey = 54; x.fillStyle = '#000'; x.fillRect(ex - 1, ey - 1, 8, 8); x.fillStyle = ECHOES[fg.echo].col; x.fillRect(ex, ey, 6, 6); if (fg.rarity) { x.fillStyle = '#fff'; x.fillRect(ex + 2, ey + 2, 2, 2); } }); }
     if (g.mode === 'hub') { this.panel(W - 120, 8, 112, 30); f.draw(x, 'SCRAP ' + g.save.scrap, W - 14, 13, UI.ink, 1, 'right'); f.draw(x, 'CORES ' + g.save.cores, W - 14, 24, UI.orange, 1, 'right'); }
     if (g.mode === 'lab') { this.panel(W - 200, 8, 192, 40); f.draw(x, 'TRAINING DECK', W - 104, 13, UI.orange, 1, 'center'); const dps = g.labDps || 0; f.draw(x, 'DPS ' + Math.round(dps), W - 104, 24, UI.ink, 1, 'center'); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), W - 104, 34, UI.dim, 1, 'center'); }
     // --- boss bar
-    const b = g.boss; if (b && !b.dead) { const bw = 300, bx0 = (W - bw) / 2; const intro = Math.min(1, this.bossT / 1.2);
+    const b = g.boss; if (b && !b.dead) { const bw = 300, bx0 = (W - bw) / 2; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, 6, bw + 16, 36);
       f.draw(x, this.bossName, W / 2, 10, UI.ink, 1, 'center'); f.draw(x, this.bossTitle, W / 2, 20, UI.dim, 1, 'center');
       this.bar(bx0, 30, bw * intro, 5, b.hp / b.maxHp, b.invulnerable ? '#888' : '#d8344a', '#200810', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), 28, 1, 9);
       if (b.phase === 2) f.draw(x, 'II', bx0 + bw + 6, 29, UI.crimson); }
@@ -295,14 +297,14 @@ export class GameUI {
   }
   drawWorldText() {
     const g = this.g, x = this.x; const v = new THREE.Vector3();
-    for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
+    for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); s.y = Math.max(s.y, g.boss ? 52 : 58); if (s.x > W - 160 && s.y < 140) s.y = 140; if (s.x < 170 && s.y < 64) s.y = 64; const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
       x.globalAlpha = a; const sc = t.big || (t.crit && !t.fixed) ? 2 : 1; const pop = t.t < 0.08 && !t.fixed ? 1 : 0; font.draw(x, t.txt + (t.crit && !t.fixed ? '!' : ''), s.x, s.y - pop, t.col, sc + (pop && sc === 1 ? 0 : 0), 'center'); x.globalAlpha = 1; }
     // enemy health pips for damaged enemies
     for (const e of g.enemies) { if (e.dead || e.boss || e.hp >= e.maxHp) continue; v.set(e.pos.x, 1.2 + e.hover + e.radius * 1.2, e.pos.z); const s = g.iso.toScreen(v); const w = Math.round(14 + e.radius * 14); this.bar(Math.round(s.x - w / 2), Math.round(s.y - 6), w, 2, e.hp / e.maxHp, e.elite ? '#ffd36a' : '#ff4a2a', '#200808');
       let sx = Math.round(s.x - w / 2); for (const k of Object.keys(e.status)) { x.fillStyle = { burn: '#ff9a3c', shock: '#5ce6ff', corrode: '#7cf2a0', chill: '#c0f0ff' }[k]; x.fillRect(sx, Math.round(s.y - 11), 3, 3); sx += 4; } }
   }
   drawMap(big) {
-    const g = this.g, x = this.x, run = g.run, d = run.d; const sc = big ? 0.18 * 2.4 : 0.18; const mw = big ? 360 : 120, mh = big ? 260 : 70;
+    const g = this.g, x = this.x, run = g.run, d = run.d; const sc = big ? 0.18 * 2.4 : 0.18; const mw = big ? 360 : 150, mh = big ? 260 : 88;
     const ox = big ? (W - mw) / 2 : W - mw - 8, oy = big ? (H - mh) / 2 : 8; this.panel(ox, oy, mw, mh);
     const cx = ox + mw / 2 - g.player.pos.x * sc * (big ? 0 : 1) - (big ? d.W * sc / 2 : 0), cy = oy + mh / 2 - g.player.pos.z * sc * (big ? 0 : 1) - (big ? d.H * sc / 2 : 0);
     // iso-rotated map would confuse direction; we draw a screen-aligned diamond projection instead
@@ -311,7 +313,7 @@ export class GameUI {
     x.save(); x.beginPath(); x.rect(ox + 1, oy + 1, mw - 2, mh - 2); x.clip();
     for (const b of d.bridges) { const ra = d.rooms[b.a], rb = d.rooms[b.b]; if (!run.rooms[b.a].visited && !run.rooms[b.b].visited) continue; const [ax, ay] = P(ra.cx, ra.cz), [bx2, by] = P(rb.cx, rb.cz); x.strokeStyle = '#2a3a4c'; x.lineWidth = 1; x.beginPath(); x.moveTo(Math.round(ax) + 0.5, Math.round(ay) + 0.5); x.lineTo(Math.round(bx2) + 0.5, Math.round(by) + 0.5); x.stroke(); }
     for (const r of d.rooms) { const rs = run.rooms[r.id]; const adj = r.links.some((o) => run.rooms[o.id].visited); if (!rs.visited && !adj) continue;
-      const pts = [P(r.x, r.z), P(r.x + r.w, r.z), P(r.x + r.w, r.z + r.h), P(r.x, r.z + r.h)]; x.fillStyle = r.id === run.current ? '#2c4a5c' : rs.visited ? '#1a2634' : '#0e141c'; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill();
+      const pts = [P(r.x, r.z), P(r.x + r.w, r.z), P(r.x + r.w, r.z + r.h), P(r.x, r.z + r.h)]; x.fillStyle = r.id === run.current ? '#3c6a80' : rs.visited ? '#263a4c' : '#121a24'; x.beginPath(); pts.forEach(([px, py], i) => (i ? x.lineTo(px, py) : x.moveTo(px, py))); x.closePath(); x.fill();
       x.strokeStyle = rs.active ? '#d8344a' : rs.visited ? '#3c5468' : '#1e2a36'; x.stroke();
       const icon = { boss: ['#d8344a', 'X'], shop: ['#ffd36a', '$'], rest: ['#7cf2a0', '+'], treasure: ['#ffd36a', '*'], secret: ['#b48cff', '?'], event: ['#5ce6ff', '!'], elite: ['#ff9a3c', '#'], start: ['#5ce6ff', '^'] }[r.type];
       if (icon && (rs.visited || r.type === 'boss')) { const [px, py] = P(r.cx, r.cz); font.draw(x, icon[1], px, py - 3, icon[0], 1, 'center'); } }
@@ -332,6 +334,8 @@ export class GameUI {
     const inMenu = !!this.menu || g.mode === 'title'; const col = inMenu ? UI.ink : g.player?.charging ? (g.player.charge >= 1 ? '#ffffff' : UI.gold) : UI.cyan;
     x.fillStyle = '#000'; for (const [dx, dy, w, h] of [[-6, -1, 4, 3], [3, -1, 4, 3], [-1, -6, 3, 4], [-1, 3, 3, 4]]) x.fillRect(cx + dx, cy + dy, w, h);
     x.fillStyle = col; for (const [dx, dy, w, h] of [[-5, 0, 3, 1], [3, 0, 3, 1], [0, -5, 1, 3], [0, 3, 1, 3]]) x.fillRect(cx + dx, cy + dy, w, h); x.fillRect(cx, cy, 1, 1);
+    const pl = g.player; if (!inMenu && pl && (pl.heat > 0.05 || pl.overheated > 0)) { const n = 16, lit = Math.round(pl.heat * n); for (let i = 0; i < n; i++) { const a = -Math.PI / 2 + i / n * Math.PI * 2; const px2 = Math.round(cx + Math.cos(a) * 9), py2 = Math.round(cy + Math.sin(a) * 9);
+      x.fillStyle = pl.overheated > 0 ? (Math.sin(this.t * 20) > 0 ? '#ff4a2a' : '#5a1a10') : i < lit ? (pl.heat > 0.7 ? '#ff9a3c' : '#5ce6ff') : 'rgba(0,0,0,0.5)'; x.fillRect(px2, py2, 1, 1); } }
   }
   drawTitle() {
     const x = this.x, t = this.t; const f = font;

@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { GRAD, glow } from '../render/materials.js';
 import { STATUS } from './combat.js';
+import { markCharacter } from '../render/pipeline.js';
 // Machine enemies. Every attack = windup (telegraphed) -> active -> recovery (punish window).
 const tm = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
@@ -26,7 +27,7 @@ export class Enemy {
     this.state = 'spawn'; this.stateT = 0; this.facing = Math.random() * 6; this.t = Math.random() * 10; this.flash = 0; this.status = {}; this.dead = false;
     this.cd = 0.6 + Math.random() * 1.2; this.strafe = Math.random() < 0.5 ? 1 : -1; this.hover = d.flying ? 1.0 : 0; this.squash = 0;
     this.pal = opts.pal || game.pal; this.diff = diff;
-    this.root = new THREE.Group(); this.mats = []; this.build(); game.scene.add(this.root);
+    this.root = new THREE.Group(); this.mats = []; this.build(); markCharacter(this.root, 3); game.scene.add(this.root);
     this.shadow = new THREE.Mesh(new THREE.CircleGeometry(d.radius * 1.05, 10), new THREE.MeshBasicMaterial({ color: 0, transparent: true, opacity: 0.42, depthWrite: false })); this.shadow.rotation.x = -Math.PI / 2; this.shadow.layers.set(1); game.scene.add(this.shadow);
     this.root.position.copy(this.pos); this.root.scale.setScalar(0.01);
     if (this.elite) { this.eliteRing = new THREE.Mesh(new THREE.RingGeometry(d.radius * 1.15, d.radius * 1.3, 16), glow(0xffd36a, 2, { transparent: true, opacity: 0.8 })); this.eliteRing.rotation.x = -Math.PI / 2; this.eliteRing.layers.set(1); game.scene.add(this.eliteRing); }
@@ -34,7 +35,8 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const body = this.m(0x5a606c), dark = this.m(0x2c3038), plate = this.m(0xa89e8c), rust = this.m(0x8a4a2a);
+    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x3a3640, 0x161418, 0x9a8c7c, 0x7a3a1a] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
+    const body = this.m(T[0]), dark = this.m(T[1]), plate = this.m(T[2]), rust = this.m(T[3]);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
       case 'scrapper': {
@@ -123,7 +125,7 @@ export class Enemy {
     this.updateStatus(dt); if (this.dead) return;
     const dx = pl.pos.x - this.pos.x, dz = pl.pos.z - this.pos.z, dist = Math.hypot(dx, dz) || 0.001; this.toP = Math.atan2(dz, dx); this.dist = dist;
     const slow = this.status.chill ? 0.6 : 1; const sdt = dt * slow;
-    if (this.state === 'spawn') { const u = Math.min(1, this.stateT / 0.5); this.root.scale.setScalar(0.01 + u * u * 0.99); if (u >= 1) this.setState('idle'); this.sync(dt); return; }
+    if (this.state === 'spawn') { const u = Math.min(1, this.stateT / 0.5); this.root.scale.setScalar((0.01 + u * u * 0.99) * (this.boss ? 1 : 1.22)); if (u >= 1) this.setState('idle'); this.sync(dt); return; }
     if (this.state === 'stagger') { this.vel.multiplyScalar(Math.exp(-dt * 6)); this.move(dt); if (this.stateT > 0.45) this.setState('idle'); this.sync(dt); return; }
     if (this.status.shock && this.status.shock.t > 0.25) { this.vel.multiplyScalar(Math.exp(-dt * 10)); this.move(dt); this.sync(dt); return; }
     this.cd -= sdt;
@@ -270,7 +272,7 @@ export class Enemy {
   sync(dt) {
     const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
     r.rotation.y = Math.PI / 2 - this.facing;
-    const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar(this.elite ? 1.15 : 1);
+    const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }
     // windup glow ramps eye intensity (readable tell), hit flash = white emissive
