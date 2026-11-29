@@ -42,10 +42,12 @@ export class Enemy {
     switch (this.type) {
       case 'scrapper': {
         const b = new THREE.Group(); b.position.y = 0.4; r.add(b); this.parts.body = b;
-        bx(b, 0.7, 0.3, 0.8, body, 0, 0, 0); bx(b, 0.55, 0.12, 0.6, rust, 0, 0.2, -0.05); bx(b, 0.3, 0.18, 0.2, dark, 0, 0.05, 0.45);
-        bx(b, 0.14, 0.06, 0.04, this.eyeMat, 0, 0.08, 0.56).castShadow = false;
+        { const th = new THREE.Mesh(taper(0.62, 0.3, 0.5, 0.75, 0.8), body); th.position.set(0, 0.02, 0.12); th.castShadow = true; b.add(th); } // thorax
+        { const ab = new THREE.Mesh(taper(0.5, 0.26, 0.5, 0.6, 0.7), rust); ab.position.set(0, 0.08, -0.36); ab.rotation.x = 0.35; ab.castShadow = true; b.add(ab); } // raised abdomen
+        bx(b, 0.5, 0.07, 0.42, plate, 0, 0.19, 0.12); // carapace plate
+        const hd = new THREE.Group(); hd.position.set(0, 0.06, 0.46); b.add(hd); bx(hd, 0.26, 0.17, 0.2, dark, 0, 0, 0); bx(hd, 0.16, 0.05, 0.03, this.eyeMat, 0, 0.02, 0.11).castShadow = false; bx(hd, 0.05, 0.05, 0.03, this.eyeMat, 0.09, -0.03, 0.11).castShadow = false; this.parts.head = hd;
         this.parts.legs = [];
-        for (const s of [-1, 1]) for (const f of [-1, 1]) { const L = new THREE.Group(); L.position.set(0.35 * s, 0, 0.25 * f); b.add(L); const seg = bx(L, 0.08, 0.45, 0.08, dark, 0.12 * s, -0.18, 0); seg.rotation.z = 0.6 * s; this.parts.legs.push({ L, s, f }); }
+        for (const s of [-1, 1]) for (const f of [-1, 0, 1]) { const L = new THREE.Group(); L.position.set(0.28 * s, 0, 0.2 * f); b.add(L); const up = bx(L, 0.07, 0.28, 0.07, dark, 0.14 * s, 0.06, 0); up.rotation.z = -0.9 * s; const lo = bx(L, 0.06, 0.38, 0.06, plate, 0.3 * s, -0.17, 0); lo.rotation.z = 0.25 * s; this.parts.legs.push({ L, s, f }); }
         this.parts.blades = [];
         for (const s of [-1, 1]) { const A = new THREE.Group(); A.position.set(0.3 * s, 0.05, 0.35); b.add(A); bx(A, 0.06, 0.06, 0.4, plate, 0, 0, 0.2); bx(A, 0.04, 0.16, 0.36, this.m(0xb8b0a0), 0, -0.04, 0.45); this.parts.blades.push(A); }
         break;
@@ -274,7 +276,7 @@ export class Enemy {
   }
   sync(dt) {
     const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
-    r.rotation.y = Math.PI / 2 - this.facing;
+    this.yawJit ??= (Math.random() - 0.5) * 0.8; r.rotation.y = Math.PI / 2 - this.facing + (this.state === 'windup' || this.state === 'attack' || this.boss ? 0 : this.yawJit);
     const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }

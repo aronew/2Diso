@@ -40,12 +40,15 @@ export class Boss extends Enemy {
     } else if (this.type === 'archivist') {
       this.eyeMat = glow(0xd04aff, 3); this.coreMat = glow(0x5ce6ff, 3);
       const b = new THREE.Group(); r.add(b); P.body = b;
-      mesh(b, new THREE.OctahedronGeometry(0.9, 0), body, 0, 0, 0).scale.set(1, 1.5, 1);
+      const robe = mesh(b, new THREE.CylinderGeometry(0.42, 1.0, 2.2, 8, 1, true), this.m(0x3a2c5a), 0, -0.4, 0); robe.material.side = THREE.DoubleSide; // robed archive-keeper
+      mesh(b, new THREE.CylinderGeometry(0.5, 0.42, 0.5, 8), plate, 0, 0.9, 0); // collar
+      const head = mesh(b, new THREE.SphereGeometry(0.42, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), this.m(0xd8d0e8), 0, 1.15, 0.05); head.scale.set(1, 1.2, 1.1); // porcelain mask
+      for (let i = 0; i < 6; i++) { const bk = mesh(b, cbox(0.22 + (i % 3) * 0.06, 0.5, 0.18), i % 2 ? plate : this.m(0x6a3a2a), -0.45 + i * 0.18, 0.62, -0.45); bk.rotation.z = (i - 2.5) * 0.06; } // book-spine stack on the back
       mesh(b, new THREE.TorusGeometry(1.0, 0.06, 4, 16), plate, 0, 0.3, 0).rotation.x = Math.PI / 2;
-      bx(b, 0.5, 0.14, 0.1, this.eyeMat, 0, 0.35, 0.78).castShadow = false; mesh(b, new THREE.IcosahedronGeometry(0.3, 0), this.coreMat, 0, -0.4, 0.55).castShadow = false;
-      P.tomes = []; for (let i = 0; i < 6; i++) { const t = new THREE.Group(); b.add(t); bx(t, 0.5, 0.7, 0.1, plate, 0, 0, 0); bx(t, 0.36, 0.06, 0.11, glow(0x5ce6ff, 2), 0, 0.1, 0).castShadow = false; P.tomes.push(t); }
+      bx(b, 0.5, 0.1, 0.1, this.eyeMat, 0, 1.18, 0.5).castShadow = false; mesh(b, new THREE.IcosahedronGeometry(0.26, 0), this.coreMat, 0, 0.35, 0.62).castShadow = false;
+      P.tomes = []; for (let i = 0; i < 6; i++) { const t = new THREE.Group(); b.add(t); const sz = 0.7 + (i % 3) * 0.3; bx(t, 0.5 * sz, 0.7 * sz, 0.1, plate, 0, 0, 0); bx(t, 0.36 * sz, 0.06, 0.11, glow(0x5ce6ff, 2.4), 0, 0.1 * sz, 0).castShadow = false; bx(t, 0.2 * sz, 0.06, 0.11, glow(0x5ce6ff, 2.4), 0, -0.1 * sz, 0).castShadow = false; P.tomes.push(t); }
       for (let i = 0; i < 5; i++) { const c = bx(b, 0.06, 1.4 + i * 0.2, 0.06, dark, (i - 2) * 0.25, -1.4 - i * 0.05, -0.2); c.rotation.z = (i - 2) * 0.1; }
-      for (let i = 0; i < 4; i++) { const gl = bx(b, 0.04, 0.5, 0.02, glow(0xb48cff, 2), Math.cos(i * 1.57) * 0.62, -0.1 + (i % 2) * 0.4, Math.sin(i * 1.57) * 0.62); gl.rotation.y = -i * 1.57; gl.castShadow = false; } // carved glyph filigree
+      for (let i = 0; i < 4; i++) { const gl = bx(b, 0.07, 0.9, 0.03, glow(0xe0c8ff, 2.6), Math.cos(i * 1.57) * 0.72, -0.3 + (i % 2) * 0.3, Math.sin(i * 1.57) * 0.72); gl.rotation.y = -i * 1.57; gl.castShadow = false; } // carved glyph filigree
       P.chains = []; for (let i = 0; i < 6; i++) { const ch = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.03, 1.8), dark); b.add(ch); P.chains.push(ch); }
     } else { // VARGAS: crowned forge-sovereign, furnace chest, asymmetric hammer arm
       this.eyeMat = glow(0xffb02a, 3); this.coreMat = glow(0xff7a2a, 3);
@@ -54,13 +57,16 @@ export class Boss extends Enemy {
       // legs: armoured greaves with knee plates
       for (const s of [-1, 1]) { const lg = new THREE.Mesh(taper(0.48, 0.9, 0.52, 0.8), iron); lg.position.set(0.38 * s, 0.45, 0); lg.castShadow = true; b.add(lg); bx(b, 0.5, 0.35, 0.56, brassL, 0.38 * s, 0.95, 0.04); bx(b, 0.55, 0.18, 0.7, dark, 0.38 * s, 0.09, 0.08); }
       bx(b, 1.1, 0.4, 0.7, dark, 0, 1.25, 0); // waist
+      bx(b, 1.2, 0.12, 0.8, this.m(0x141218), 0, 1.06, 0); // dark underside band anchors the legs
       // torso: tapered, bevelled plates
       { const tor = new THREE.Mesh(taper(1.25, 1.0, 0.85, 1.35, 1.2), iron); tor.position.set(0, 1.95, 0); tor.castShadow = true; b.add(tor); } bx(b, 1.3, 0.5, 0.2, ironL, 0, 2.3, 0.45); bx(b, 1.7, 0.12, 1.04, brassL, 0, 2.48, 0); bx(b, 1.7, 0.1, 1.04, brassL, 0, 1.45, 0);
       // furnace chest grille
       bx(b, 0.8, 0.6, 0.12, dark, 0, 1.85, 0.5); for (let i = 0; i < 4; i++) bx(b, 0.08, 0.5, 0.06, ironL, -0.27 + i * 0.18, 1.85, 0.58);
       bx(b, 0.7, 0.5, 0.04, this.coreMat, 0, 1.85, 0.54).castShadow = false;
       // head + crown
-      bx(b, 0.62, 0.5, 0.58, dark, 0, 2.78, 0.1); bx(b, 0.5, 0.06, 0.04, this.eyeMat, 0, 2.8, 0.4).castShadow = false; bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
+      { const helm = new THREE.Mesh(taper(0.7, 0.62, 0.66, 0.78, 0.85), dark); helm.position.set(0, 2.86, 0.12); helm.castShadow = true; b.add(helm); }
+      bx(b, 0.18, 0.5, 0.12, ironL, 0, 2.72, 0.48); bx(b, 0.56, 0.07, 0.05, this.eyeMat, 0, 2.9, 0.46).castShadow = false; // visor + nasal guard
+      for (const s of [-1, 1]) { const bd = new THREE.Mesh(taper(0.16, 0.45, 0.16, 0.3), brassL); bd.position.set(0.24 * s, 2.5, 0.44); bd.rotation.x = 0.3; b.add(bd); } // braided beard plates bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
       for (let i = 0; i < 5; i++) { const hh = 0.36 + (i === 2 ? 0.26 : 0); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, hh, 4), brassL); sp.position.set(-0.28 + i * 0.14, 3.16 + hh / 2, 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.14; sp.castShadow = true; b.add(sp); } // tapered crown spikes
       // pauldrons: asymmetric (huge left, smaller right)
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(taper(0.95 - i * 0.08, 0.2, 1.05 - i * 0.06, 0.85), i % 2 ? brassL : bronze); l.position.set(-1.0 - i * 0.07, 2.62 - i * 0.17, 0); l.rotation.z = 0.25 + i * 0.12; l.castShadow = true; b.add(l); } // layered lames
@@ -68,7 +74,7 @@ export class Boss extends Enemy {
       // hammer arm (right, massive)
       const A = new THREE.Group(); A.position.set(1.05, 2.1, 0); b.add(A); bx(A, 0.36, 0.8, 0.36, iron, 0, -0.4, 0); bx(A, 0.44, 0.3, 0.44, brassL, 0, -0.85, 0);
       P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
-      bx(P.hammer, 0.24, 0.24, 2.4, ironL, 0, 0, 1.0); bx(P.hammer, 0.36, 0.36, 0.3, brassL, 0, 0, 1.75); bx(P.hammer, 0.32, 0.32, 0.25, brassL, 0, 0, 0.2); bx(P.hammer, 0.95, 0.85, 0.8, bronze, 0, 0, 2.2); bx(P.hammer, 1.0, 0.18, 0.84, brassL, 0, 0.35, 2.2); bx(P.hammer, 0.97, 0.22, 0.82, this.coreMat, 0, -0.05, 2.2).castShadow = false; P.arm = A;
+      bx(P.hammer, 0.24, 0.24, 2.4, ironL, 0, 0, 1.0); bx(P.hammer, 0.36, 0.36, 0.3, brassL, 0, 0, 1.75); bx(P.hammer, 0.32, 0.32, 0.25, brassL, 0, 0, 0.2); { const an = new THREE.Mesh(taper(0.7, 0.75, 1.3, 1.5, 0.75), bronze); an.position.set(0, 0, 2.2); an.rotation.x = Math.PI / 2; an.castShadow = true; P.hammer.add(an); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; // anvil head with glowing striking faces P.arm = A;
       // left arm: gauntlet + chain
       const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
       // forge cape / tabard

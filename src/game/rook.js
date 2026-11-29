@@ -54,9 +54,13 @@ export class RookModel {
     // head + hood
     this.head = new THREE.Group(); this.head.position.set(0, 0.5, 0); this.torso.add(this.head);
     bx(0.17, 0.18, 0.17, m.face, 0, 0.11, 0.02, this.head);
-    this.visorMat = glow(0x5ce6ff, 3.0); bx(0.13, 0.04, 0.03, this.visorMat, 0, 0.12, 0.12, this.head).castShadow = false; // visor slit (2px glint)
-    const hood = new THREE.Mesh(hoodGeo(), m.crimson); hood.position.set(0, 0.2, -0.02); hood.castShadow = true; this.head.add(hood); this.hood = hood;
-    const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.035, 4, 8), m.crimsonD); hoodRim.position.set(0, 0.11, 0.1); hoodRim.scale.set(1, 1.15, 0.6); this.head.add(hoodRim);
+    this.visorMat = glow(0x5ce6ff, 3.0); bx(0.12, 0.045, 0.03, this.visorMat, 0, 0.1, 0.115, this.head).castShadow = false; // visor slit (2px glint)
+    // cowl: partial sphere with a front opening (so the face + visor read from the front), dark lining, drooping back point
+    const cowlGeo = new THREE.SphereGeometry(0.2, 10, 7, 0, Math.PI * 1.55, 0, Math.PI * 0.62);
+    const hood = new THREE.Mesh(cowlGeo, m.crimson); hood.position.set(0, 0.13, -0.01); hood.scale.set(1.12, 1.25, 1.2); hood.rotation.y = Math.PI * 0.5 + Math.PI * 0.225 - Math.PI * 0.5 + Math.PI * 0.5; hood.castShadow = true; this.head.add(hood); this.hood = hood;
+    const lining = new THREE.Mesh(cowlGeo, new THREE.MeshBasicMaterial({ color: 0x1a0306, side: THREE.BackSide })); lining.position.copy(hood.position); lining.scale.copy(hood.scale).multiplyScalar(0.97); lining.rotation.copy(hood.rotation); this.head.add(lining);
+    const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.26, 6), m.crimson); tip.position.set(0, 0.34, -0.15); tip.rotation.x = -1.1; tip.castShadow = true; this.head.add(tip);
+    const hoodRim = new THREE.Mesh(new THREE.TorusGeometry(0.15, 0.03, 4, 10, Math.PI * 1.1), m.crimsonD); hoodRim.position.set(0, 0.13, 0.12); hoodRim.rotation.z = -0.05 * Math.PI; hoodRim.scale.set(1, 1.2, 0.6); this.head.add(hoodRim);
     // mantle around shoulders
     const mantle = new THREE.Mesh(new THREE.CylinderGeometry(0.2, 0.3, 0.16, 7), m.crimson); mantle.position.set(0, 0.44, -0.01); mantle.castShadow = true; this.torso.add(mantle);
     const band = new THREE.Mesh(new THREE.CylinderGeometry(0.305, 0.31, 0.035, 7), m.armorD); band.position.set(0, 0.36, -0.01); this.torso.add(band); // dark band separates mantle from cloak

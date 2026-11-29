@@ -6,6 +6,16 @@ const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(cbox
 const cyl = (rt, rb, h, seg, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
 const glowOnly = (o) => { o.castShadow = false; o.receiveShadow = false; return o; };
 
+const decalTex = {};
+function decalTexture(kind) {
+  if (decalTex[kind]) return decalTex[kind]; const S = 32, c = document.createElement('canvas'); c.width = c.height = S; const x = c.getContext('2d');
+  const px = (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); };
+  if (kind === 'drain') { x.fillStyle = '#16181c'; x.fillRect(4, 4, 24, 24); x.fillStyle = '#4a4e56'; x.fillRect(4, 4, 24, 2); x.fillRect(4, 4, 2, 24); for (let i = 8; i < 26; i += 4) { x.fillStyle = '#05060a'; x.fillRect(7, i, 18, 2); x.fillStyle = '#5a6068'; x.fillRect(7, i + 2, 18, 1); } }
+  else if (kind === 'stain') { for (let i = 0; i < 260; i++) { const a = Math.random() * 6.28, r = Math.pow(Math.random(), 0.6) * 13; px(16 + Math.cos(a) * r | 0, 16 + Math.sin(a) * r * 0.8 | 0, `rgba(10,8,8,${0.35 + Math.random() * 0.3})`); } }
+  else if (kind === 'crack') { let a = 3, b = 16; for (let i = 0; i < 40; i++) { px(a, b, 'rgba(0,0,0,0.85)'); px(a + 1, b, 'rgba(255,240,220,0.18)'); a++; b += Math.random() < 0.5 ? (Math.random() < 0.5 ? -1 : 1) : 0; if (a > 29) break; if (Math.random() < 0.15) { let a2 = a, b2 = b; for (let k = 0; k < 8; k++) { px(a2, b2, 'rgba(0,0,0,0.7)'); a2++; b2 += Math.random() < 0.6 ? 1 : 0; } } } }
+  else { x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 1; x.beginPath(); x.arc(16, 16, 11, 0, 6.28); x.stroke(); x.beginPath(); x.arc(16, 16, 6, 0, 6.28); x.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(16 + Math.cos(a) * 8.5 | 0, 16 + Math.sin(a) * 8.5 | 0, 2, 2); } }
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return (decalTex[kind] = t);
+}
 export function makeProp(kind, pal, rng) {
   const g = new THREE.Group(); const stone = toonD(pal.wall[4], 'stone'), stoneD = toonD(pal.wall[3], 'stone'), stoneL = toonD(pal.wall[5], 'stone');
   const metal = toonD(0x3a4656), metalD = toonD(0x232b36), metalL = toonD(0x6a7a8a), acc = pal.accent;
@@ -154,6 +164,8 @@ export function makeProp(kind, pal, rng) {
         g.add(box(0.94, 0.07, 0.94, metalD, px, py + 0.3, pz)); g.add(box(0.94, 0.07, 0.94, metalD, px, py - 0.3, pz)); g.add(box(0.1, 0.82, 0.93, toon(0x2a221a), px, py, pz));
         g.add(box(0.4, 0.22, 0.02, toon(0xd8d0b8), px + 0.18, py, pz + 0.46)); g.add(box(0.26, 0.04, 0.025, toon(0xd9822b), px + 0.18, py + 0.02, pz + 0.47)); g.add(box(0.05, 0.05, 0.03, glow(0x7cf2a0, 2.4), px - 0.32, py + 0.2, pz + 0.47)); } out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
+    case 'floorDecal': { const k = rng.pick(['drain', 'stain', 'stain', 'crack', 'crack', 'glyph']); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: decalTexture(k), transparent: true, depthWrite: false, gradientMap: null }));
+      m.rotation.x = -Math.PI / 2; m.position.y = 0.008 + rng.next() * 0.002; m.receiveShadow = true; const sc = k === 'drain' ? 0.9 : rng.range(0.8, 1.6); m.scale.set(sc, sc, 1); g.add(m); break; }
     case 'skeleton': { // dead colonist remains with emergency beacon
       const bone = toon(0xb8b0a0);
       g.add(box(0.5, 0.12, 0.25, bone, 0, 0.06, 0)); g.add(box(0.18, 0.16, 0.18, bone, 0.35, 0.08, 0.05)); g.add(box(0.5, 0.06, 0.06, bone, -0.3, 0.03, 0.2)).rotation.y = 0.4;

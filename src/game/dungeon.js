@@ -133,6 +133,8 @@ function decorate(r, rng, set, get, props, planet) {
   const wallKinds = { kharon: ['niche', 'relief', 'wallLamp', 'niche'], thessa: ['relief', 'wallPipe', 'wallLamp', 'relief'], marrow: ['wallPipe', 'wallLamp', 'wallPipe', 'relief'] }[planet] || ['wallLamp'];
   for (let px = x + 3, k = 0; px < x + w - 3; px += 4, k++) if (get(px, z) === TILE.WALL && get(px, z + 1) === TILE.FLOOR && get(px - 1, z) === TILE.WALL && get(px + 1, z) === TILE.WALL && !nearDoor(px, z + 1)) props.push({ kind: wallKinds[k % wallKinds.length], x: px + 0.5, z: z + 1.02, rot: 0, room: r.id, block: false });
   for (let pz = z + 3, k = 1; pz < z + h - 3; pz += 4, k++) if (get(x, pz) === TILE.WALL && get(x + 1, pz) === TILE.FLOOR && get(x, pz - 1) === TILE.WALL && get(x, pz + 1) === TILE.WALL && !nearDoor(x + 1, pz)) props.push({ kind: wallKinds[k % wallKinds.length], x: x + 1.02, z: pz + 0.5, rot: Math.PI / 2, room: r.id, block: false });
+  // floor decals: drains, stains, cracks, carved glyph plates
+  for (let i = 0; i < Math.floor(w * h / 30); i++) { const px = rng.int(x + 1, x + w - 2), pz = rng.int(z + 1, z + h - 2); if (get(px, pz) === TILE.FLOOR) props.push({ kind: 'floorDecal', x: px + 0.5, z: pz + 0.5, room: r.id, block: false }); }
   // biome scatter (non-blocking)
   const scatter = { kharon: 'sand', thessa: 'coral', marrow: 'slag' }[planet];
   if (scatter && r.type !== 'boss') for (let i = 0; i < Math.floor(w * h / 45); i++) { const px = rng.int(x + 2, x + w - 3), pz = rng.int(z + 2, z + h - 3); if (get(px, pz) === TILE.FLOOR && !nearDoor(px, pz)) props.push({ kind: scatter, x: px + 0.5, z: pz + 0.5, room: r.id, block: false }); }
