@@ -252,6 +252,6 @@ export class Player {
     const L = 6; this.laser.position.set(this.pos.x + Math.cos(this.aimAngle) * L / 2, 0.05, this.pos.z + Math.sin(this.aimAngle) * L / 2); this.laser.scale.x = L; this.laser.rotation.z = -this.aimAngle; this.laser.material.opacity = 0.15 + this.charge * 0.5;
     for (let i = this.ghosts.length - 1; i >= 0; i--) { const gh = this.ghosts[i]; gh.t += dt; gh.mat.opacity = 0.45 * (1 - gh.t / 0.28); if (gh.t > 0.28) { this.g.scene.remove(gh.obj); gh.mat.dispose(); this.ghosts.splice(i, 1); } }
     // footstep light from the Ash Core: rook carries a small warm light so they always read
-    this.g.lights.push(this.pos.x, 1.6, this.pos.z, this.g.heroLightCol, 1.4 + this.charge * 2, 4.2);
+    this.g.lights.push(this.pos.x + 1.6, 3.2, this.pos.z + 1.6, this.g.heroLightCol, 1.1 + this.charge * 1.5, 6.5);
   }
 }

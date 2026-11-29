@@ -1,9 +1,11 @@
 import * as THREE from 'three';
+export let LIGHT_SCALE = 9;
+export function setLightScale(v) { LIGHT_SCALE = v; }
 // Fixed-size point-light pool: shaders compile once; requests are prioritised by distance to focus.
 export class LightPool {
   constructor(scene, n = 14) {
     this.lights = []; this.req = []; this.statics = [];
-    for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 6, 1.6); l.castShadow = false; scene.add(l); this.lights.push(l); }
+    for (let i = 0; i < n; i++) { const l = new THREE.PointLight(0xffffff, 0, 6, 1.2); l.castShadow = false; scene.add(l); this.lights.push(l); }
   }
   addStatic(x, y, z, color, intensity, dist, flicker = 0) { const s = { pos: new THREE.Vector3(x, y, z), color: new THREE.Color(color), intensity, dist, flicker, ph: Math.random() * 10 }; this.statics.push(s); return s; }
   clearStatics() { this.statics.length = 0; }
@@ -21,7 +23,7 @@ export class LightPool {
     for (let i = 0; i < this.lights.length; i++) {
       const l = this.lights[i], r = all[i];
       if (!r) { l.intensity = 0; continue; }
-      l.position.set(r.x, r.y, r.z); l.color.set(r.color); l.intensity = r.intensity; l.distance = r.dist;
+      l.position.set(r.x, r.y, r.z); l.color.set(r.color); l.intensity = r.intensity * LIGHT_SCALE; l.distance = r.dist;
     }
     this.req = [];
   }

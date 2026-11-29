@@ -17,13 +17,13 @@ export class Boss extends Enemy {
     const r = this.root; const P = (this.parts = {});
     const body = this.m(0x3b3540), dark = this.m(0x1b1a20), plate = this.m(0x9a8a70), brass = this.m(0x8a6a3a);
     if (this.type === 'sexton') {
-      this.eyeMat = glow(0xff6a2a, 3); this.coreMat = glow(0xff7a2a, 3);
+      this.eyeMat = glow(0xff6a2a, 2); this.coreMat = glow(0xff7a2a, 1.6);
       const b = new THREE.Group(); r.add(b); P.body = b;
       // bell: lathe profile
       const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.55 + Math.pow(t, 2.2) * 1.05 + (t > 0.9 ? 0.12 : 0), 3.2 - t * 2.6)); }
       const bell = mesh(b, new THREE.LatheGeometry(pts, 10), brass, 0, 0, 0); bell.material.side = THREE.DoubleSide;
       mesh(b, new THREE.CylinderGeometry(0.4, 0.55, 0.5, 10), dark, 0, 3.4, 0); mesh(b, new THREE.TorusGeometry(0.35, 0.08, 4, 10), plate, 0, 3.75, 0).rotation.x = Math.PI / 2;
-      mesh(b, new THREE.SphereGeometry(0.5, 10, 8), this.coreMat, 0, 0.9, 0).castShadow = false;
+      mesh(b, new THREE.SphereGeometry(0.42, 10, 8), this.coreMat, 0, 0.75, 0).castShadow = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bx(b, 0.12, 2.2, 0.12, dark, Math.cos(a) * 1.25, 1.6, Math.sin(a) * 1.25).rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
       P.rings = []; for (let i = 0; i < 2; i++) { const ring = mesh(b, new THREE.TorusGeometry(1.9 + i * 0.35, 0.07, 4, 24), plate, 0, 1.3 + i * 0.9, 0); ring.rotation.x = Math.PI / 2; P.rings.push(ring);
         for (let k = 0; k < 4; k++) bx(ring, 0.18, 0.18, 0.18, this.eyeMat, Math.cos(k * Math.PI / 2) * (1.9 + i * 0.35), Math.sin(k * Math.PI / 2) * (1.9 + i * 0.35), 0).castShadow = false; }
@@ -146,5 +146,5 @@ export class Boss extends Enemy {
     this.g.lights.push(this.pos.x, 1.5, this.pos.z, this.type === 'archivist' ? 0xb48cff : 0xff7a2a, 3, 7);
   }
   dmgMul(info) { return this.invulnerable ? 0 : super.dmgMul(info); }
-  onHit(info) { this.flash = 1; this.squash = 0.08; this.poise -= info.amount; if (this.poise <= 0) { this.poise = this.def.poise; this.atk = null; this.setState('stagger'); this.g.popText(this.pos.x, this.pos.z, 'BROKEN', '#ffd36a', true); } }
+  onHit(info) { this.flash = 0.6; this.squash = 0.08; this.poise -= info.amount; if (this.poise <= 0) { this.poise = this.def.poise; this.atk = null; this.setState('stagger'); this.g.popText(this.pos.x, this.pos.z, 'BROKEN', '#ffd36a', true); } }
 }

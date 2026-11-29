@@ -34,7 +34,7 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const body = this.m(0x3b3f48), dark = this.m(0x1d2027), plate = this.m(0x8d8577), rust = this.m(0x6a3a22);
+    const body = this.m(0x5a606c), dark = this.m(0x2c3038), plate = this.m(0xa89e8c), rust = this.m(0x8a4a2a);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
       case 'scrapper': {
@@ -251,7 +251,7 @@ export class Enemy {
     this.flash = 1; this.squash = 0.35;
     const w = this.def.weight; this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
     this.poise -= info.amount * (info.stagger ? 1.6 : 0.6) + (info.stagger || 0) * 15;
-    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } this.g.popText(this.pos.x, this.pos.z, 'STAGGER', '#ffd36a', true); }
+    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } this.g.popText(this.pos.x, this.pos.z, 'STAGGER', '#ffd36a'); }
   }
   applyStatus(s) {
     const st = this.status; const def = STATUS[s];
@@ -278,14 +278,14 @@ export class Enemy {
     const k = 3 + wind * 5 + Math.sin(this.t * 6) * 0.4; const base = this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.29, 1] : [1, 0.29, 0.16];
     this.eyeMat.color.setRGB(base[0] * k, base[1] * k, base[2] * k);
     const f = this.flash, sh = this.status.shock ? 0.6 : 0, bu = this.status.burn ? 0.25 : 0;
-    for (const mm of this.mats) mm.emissive.setRGB(f * 3 + bu * 1.4 + sh * 0.5, f * 3 + bu * 0.4 + sh * 0.7, f * 3 + sh * 1.2);
+    const fk = this.boss ? 0.45 : 0.9; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
     // per-type secondary animation
     const P = this.parts, t = this.t;
     if (P.legs && this.type === 'scrapper') for (const L of P.legs) L.L.rotation.x = Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 3);
     if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (this.state === 'windup' ? -0.9 : this.state === 'attack' ? 0.6 : 0.2 * Math.sin(t * 4)) * (i ? 1 : -1); });
     if (P.ring) P.ring.rotation.z += dt * 4;
     if (P.arms) P.arms.forEach((A) => { A.rotation.x = this.state === 'windup' ? -2.6 * Math.min(1, this.stateT * 2) : this.state === 'attack' ? 0.4 : Math.sin(t * 2) * 0.1; });
-    if (this.coreMat) { const c = 2.5 + Math.sin(t * 8) * 0.8 + wind * 4; this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
+    if (this.coreMat) { const c = (2.5 + Math.sin(t * 8) * 0.8 + wind * 4) * (this.boss ? 0.6 : 1); this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
     if (P.shards) P.shards.forEach((s, i) => { const a = t * 6 + i * Math.PI / 2; s.position.set(Math.cos(a) * 0.32, Math.sin(a * 0.7) * 0.15, Math.sin(a) * 0.32); s.rotation.set(a, a, 0); });
     if (P.blades && this.type === 'lurker') P.blades.forEach((A, i) => { A.rotation.x = this.state === 'windup' ? -1.2 : this.state === 'attack' ? 0.8 : -0.2; A.rotation.y = (i ? 1 : -1) * 0.2; });
     if (P.sword) P.sword.rotation.x = this.state === 'windup' ? -2.2 : this.state === 'attack' ? 0.6 : -0.3;

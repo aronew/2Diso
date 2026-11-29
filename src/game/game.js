@@ -28,7 +28,7 @@ export class Game {
     this.time = 0; this.realTime = 0; this.timeScale = 1; this.hitstopT = 0; this.slowT = 0; this.slowScale = 1; this.trauma = 0; this.shakeDir = null; this.flashA = 0; this.flashCol = '#ffffff'; this.hurtPulse = 0;
     this.texts = []; this.enemies = []; this.pickups = []; this.mines = []; this.lobs = []; this.fires = []; this.slashes = []; this.beams = [];
     this.mode = 'title'; this.level = null; this.run = null; this.attackTokens = new Set(); this.showReticle = true; this.godMode = false;
-    this.heroLightCol = new THREE.Color(1.0, 0.55, 0.3); this.dustCol = [0.3, 0.28, 0.26]; this.camLead = new THREE.Vector3(); this.arenaCenter = new THREE.Vector3();
+    this.heroLightCol = new THREE.Color(1.0, 0.78, 0.6); this.dustCol = [0.3, 0.28, 0.26]; this.camLead = new THREE.Vector3(); this.arenaCenter = new THREE.Vector3();
     this.ui = null; // set by main
     this.applySettings();
     // persistent scene lighting
@@ -73,7 +73,7 @@ export class Game {
     if (!this.player) this.player = new Player(this);
     const p = lv.pal; this.hemi.color.set(p.ambient); this.hemi.groundColor.set(p.ambientGround); this.hemi.intensity = p.ambientI; this.sun.color.set(p.sun); this.sun.intensity = p.sunI;
     this.planetMat.uniforms.uA.value.set(lv.planetA || 0x2a3a5c); this.planetMat.uniforms.uB.value.set(lv.planetB || 0x5ce6ff);
-    this.post = { clear: p.clear, void: p.void, shadow: p.shadow, mist: p.mist, mistAmt: p.mistAmt, bloom: 0.85, exposure: 1.05, voidDepth: 4.5 };
+    this.post = { clear: p.clear, void: p.void, shadow: p.shadow, mist: p.mist, mistAmt: p.mistAmt, bloom: 0.8, exposure: 1.0, voidDepth: 4.5, bloomThreshold: 1.25 };
     const amb = { hub: { col: [0.6, 0.8, 1.0], rate: 6, fall: false, add: true, wind: [0.1, 0.05] }, kharon: { col: [1.6, 0.6, 0.2], rate: 22, fall: false, add: true, wind: [0.6, 0.3] }, thessa: { col: [0.4, 1.2, 1.4], rate: 18, fall: false, add: true, wind: [0.15, -0.1] }, marrow: { col: [0.5, 0.45, 0.5], rate: 30, fall: true, add: false, wind: [0.4, 0.4] } }[lv.dungeon ? lv.dungeon.planet : 'hub'];
     this.fx.ambient = { ...amb, focus: this.player.pos };
     this.dustCol = lv.dungeon ? { kharon: [0.4, 0.28, 0.2], thessa: [0.2, 0.35, 0.38], marrow: [0.3, 0.22, 0.28] }[lv.dungeon.planet] : [0.3, 0.32, 0.36];
@@ -184,6 +184,7 @@ export class Game {
     if (r) { if (r.execute && e.hp < e.maxHp * 0.3) amt *= 1.5; if (r.corrodeBonus && e.status.corrode) amt *= 1 + r.corrodeBonus; if (r.faultLine && info.crit && e.status.corrode) amt *= 1.5; if (info.src === 'heavy') amt *= 1; }
     if (amt <= 0) { if (!info.dot) { this.fx.sparks(info.x ?? e.pos.x, 1, info.z ?? e.pos.z, 3, [0.8, 0.8, 1], 3); this.audio.play('shieldHit'); } return; }
     e.hp -= amt; if (!info.dot) e.onHit(info);
+    if (this.mode === 'lab') { (this.dpsLog ||= []).push([this.time, amt]); }
     if (info.status) for (const s of info.status) { if (r?.plasma && s === 'shock' && e.status.burn) { this.explode(e.pos.x, e.pos.z, 1.8, 20, 'player', [2, 1.5, 3]); } e.applyStatus(s); }
     if (!info.dot) {
       const big = info.src === 'heavy' || info.src === 'melee' || info.src === 'special';
@@ -332,9 +333,10 @@ export class Game {
     for (const s of this.level.sway) s.rotation.y = Math.sin(this.time * 1.3 + s.id) * 0.12;
     if (this.level.floaters) for (const f of this.level.floaters) f.g.position.y = f.y + Math.sin(this.time * 0.5 + f.ph) * 0.3;
     for (const it of this.level.interact) { if (it.gem) { it.gem.rotation.y += dt; it.gem.position.y = 1.8 + Math.sin(this.time * 2) * 0.1; } }
+    if (this.dpsLog) { this.dpsLog = this.dpsLog.filter((d) => this.time - d[0] < 3); this.labDps = this.dpsLog.reduce((a, d) => a + d[1], 0) / 3; }
     // texts
     for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
-    this.lights.update(pl.pos, this.time);
+    this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time;
     this.planetMat.uniforms.uT.value = this.time;
     // interaction prompt
     this.nearInteract = null; if (!pl.dead) { let bd = 1.8; for (const it of this.level.interact) { if (it.used || it.passive) continue; const d = Math.hypot(it.x - pl.pos.x, it.z - pl.pos.z); if (d < bd) { bd = d; this.nearInteract = it; } } }

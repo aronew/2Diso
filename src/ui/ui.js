@@ -276,7 +276,7 @@ export class GameUI {
     for (const p of g.pickups) if (p.kind === 'weapon' && Math.hypot(p.x - pl.pos.x, p.z - pl.pos.z) < 1.2) { const s = g.iso.toScreen(new THREE.Vector3(p.x, 1.4, p.z)); this.drawItemCard(p.item, Math.round(s.x - 80), Math.round(s.y - 74), pl.weapon); }
     if (this.dropIn > 0) { x.fillStyle = `rgba(0,0,0,${Math.min(1, this.dropIn)})`; x.fillRect(0, 0, W, H); }
     // low hp vignette text
-    if (pl.dead) { f.draw(x, 'SIGNAL LOST', W / 2, H / 2 - 20, UI.crimson, 2, 'center'); if (pl.stateT > 2.0 && !this.menu) this.deathScreen(false); }
+    if (pl.dead) { this.deadAt = this.deadAt || performance.now(); this.deadT = (performance.now() - this.deadAt) / 1000; f.draw(x, 'SIGNAL LOST', W / 2, H / 2 - 20, UI.crimson, 2, 'center'); if (this.deadT > 2.2 && !this.menu && g.mode === 'run') this.deathScreen(false); } else { this.deadT = 0; this.deadAt = 0; }
   }
   drawEmblem(px, py, pl) { // little hooded portrait
     const x = this.x; x.fillStyle = '#000'; x.fillRect(px - 1, py - 1, 26, 30); x.fillStyle = '#0c1018'; x.fillRect(px, py, 24, 28);

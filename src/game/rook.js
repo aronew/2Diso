@@ -15,14 +15,14 @@ function hoodGeo() {
     p.setXYZ(i, x * 1.05, y, z); }
   g.computeVertexNormals(); return g;
 }
-export const ARMOR_TINTS = { base: 0x2a2e36, ceramic: 0xd8d2c4, crimson: 0x9a1f2b, crimsonD: 0x5e1219 };
+export const ARMOR_TINTS = { base: 0x454b58, ceramic: 0xe8e0d0, crimson: 0xb8243a, crimsonD: 0x6e1622 };
 
 export class RookModel {
   constructor() {
     this.root = new THREE.Group();
     this.mats = {
-      armor: M(ARMOR_TINTS.base), armorD: M(0x16181e), ceramic: M(ARMOR_TINTS.ceramic), crimson: M(ARMOR_TINTS.crimson), crimsonD: M(ARMOR_TINTS.crimsonD),
-      cloth: M(0x3a2a2a), face: new THREE.MeshBasicMaterial({ color: 0x030304 }), metal: M(0x4a5462), metalD: M(0x22262e), leather: M(0x3a2a1e),
+      armor: M(ARMOR_TINTS.base), armorD: M(0x2a2e38), ceramic: M(ARMOR_TINTS.ceramic), crimson: M(ARMOR_TINTS.crimson), crimsonD: M(ARMOR_TINTS.crimsonD),
+      cloth: M(0x3a2a2a), face: new THREE.MeshBasicMaterial({ color: 0x030304 }), metal: M(0x6a7482), metalD: M(0x30353f), leather: M(0x3a2a1e),
     };
     this.allMats = Object.values(this.mats);
     const m = this.mats;

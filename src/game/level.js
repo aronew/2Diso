@@ -14,9 +14,10 @@ export function buildDungeonLevel(game, d) {
   const rng = new RNG(d.genSeed);
   for (const p of d.props) placeProp(game, lv, p, rng);
   // barrier meshes on doors (shown when a room locks)
-  const bm = glow(0xff3a4a, 2.2, { transparent: true, opacity: 0.75, additive: true, side: THREE.DoubleSide });
+  const bm = barrierMaterial();
   for (const b of d.bridges) for (const [x, z, rid] of b.doors) {
-    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1.6, 1), bm); m.position.set(x + 0.5, 0.8, z + 0.5); m.visible = false; m.layers.set(1); game.scene.add(m);
+    const horiz = d.grid[z * d.W + x - 1] === 4 || d.grid[z * d.W + x + 1] === 4; // door row runs along x
+    const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1.4), bm); m.position.set(x + 0.5, 0.7, z + 0.5); if (!horiz) m.rotation.y = Math.PI / 2; m.visible = false; m.layers.set(1); m.renderOrder = 6; game.scene.add(m);
     if (!lv.barriers.has(rid)) lv.barriers.set(rid, []); lv.barriers.get(rid).push({ x, z, mesh: m });
   }
   lv.barrierMat = bm;
@@ -25,6 +26,12 @@ export function buildDungeonLevel(game, d) {
   return lv;
 }
 
+export function barrierMaterial() {
+  return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
+    vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
+    fragmentShader: `uniform float uT; varying vec2 vUv; void main(){ float scan = step(0.5, fract(vUv.y*9. - uT*2.)); float edge = step(0.92, vUv.y) + step(vUv.y, 0.04);
+      float a = (0.18 + scan*0.22) * (1.-vUv.y*0.6) + edge*0.8; gl_FragColor = vec4(vec3(1.6,0.25,0.3)*a, 1.); }` });
+}
 function placeProp(game, lv, p, rng) {
   const W = lv.world, pal = lv.pal;
   const special = { shrine: 1, vendor: 1, chest: 1, terminal: 1, dropship: 1, station: 1, npc: 1, dummy: 1 };

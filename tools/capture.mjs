@@ -12,7 +12,7 @@ const errors = []; page.on('pageerror', (e) => errors.push('PAGEERROR ' + e.mess
 await page.goto('http://localhost:5199/'); await page.waitForTimeout(2500);
 const G = (fn, arg) => page.evaluate(fn, arg);
 const step = async (sec) => { await page.waitForTimeout(sec * 1000); };
-const shot = async (name) => { await page.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name); };
+const shot = async (name) => { const t0 = Date.now(); await page.screenshot({ path: `${out}/${name}.png` }); console.log('shot', name, Date.now() - t0, 'ms'); };
 const scen = {
   async title() { await step(1); await shot('01_title'); },
   async hub() { await G(() => { const g = window.__game; g.ui.menu = null; g.save.flags.tutorial = true; g.enterHub(); }); await step(1.5); await shot('02_hub');

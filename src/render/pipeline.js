@@ -7,7 +7,7 @@ import * as THREE from 'three';
 //     filmic tone map, navy-lifted grade, ordered dither, vignette, sub-pixel camera offset,
 //     integer upscale to the canvas.
 export const LOGICAL_W = 640, LOGICAL_H = 360, MARGIN = 2;
-export const PPU = 22.6274; // screen pixels per world unit horizontally (tile diamond = 32px)
+export const PPU = 31.1127; // screen pixels per world unit horizontally (tile diamond = 44px)
 
 const FS_QUAD = new THREE.PlaneGeometry(2, 2);
 const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`;

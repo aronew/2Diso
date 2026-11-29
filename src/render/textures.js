@@ -31,7 +31,7 @@ export function floorTexture(pal, seed = 1, style = 'slab') {
     if (owner[by * S + bx] >= 0) continue;
     let w = 16, h = 16; const r = rng.next();
     if (style !== 'grate') { if (r < 0.35 && bx + 32 <= S && by + 32 <= S && owner[by * S + bx + 16] < 0 && owner[(by + 16) * S + bx] < 0 && owner[(by + 16) * S + bx + 16] < 0) { w = 32; h = 32; } else if (r < 0.55 && bx + 32 <= S && owner[by * S + bx + 16] < 0) w = 32; else if (r < 0.7 && by + 32 <= S && owner[(by + 16) * S + bx] < 0) h = 32; }
-    const id = slabs.length; slabs.push({ x: bx, y: by, w, h, tone: rng.range(0.25, 0.75), worn: rng.next(), inlay: rng.chance(0.12) });
+    const id = slabs.length; slabs.push({ x: bx, y: by, w, h, tone: rng.range(0.25, 0.75), worn: rng.next(), inlay: rng.chance(0.05) });
     for (let y = by; y < by + h; y++) for (let x = bx; x < bx + w; x++) owner[y * S + x] = id;
   }
   for (const s of slabs) {
@@ -52,7 +52,7 @@ export function floorTexture(pal, seed = 1, style = 'slab') {
     if (s.inlay && s.w === 32 && s.h === 32) {
       const cx = s.x + 16, cy = s.y + 16;
       for (let a = 0; a < 64; a++) { const an = (a / 64) * Math.PI * 2; for (const rr of [9, 12]) { const x = Math.round(cx + Math.cos(an) * rr), y = Math.round(cy + Math.sin(an) * rr); p.set(x, y, mix(p.get(x, y), [0, 0, 0], 0.45)); } }
-      for (let i = -4; i <= 4; i++) { p.set(cx + i, cy, mix(accent, [255, 255, 255], 0.2)); p.set(cx, cy + i, mix(accent, [255, 255, 255], 0.2)); }
+      for (let i = -2; i <= 2; i++) { p.set(cx + i, cy, mix(accent, [0, 0, 0], 0.5)); p.set(cx, cy + i, mix(accent, [0, 0, 0], 0.5)); }
     }
   }
   // cracks
@@ -106,11 +106,11 @@ export function plateTexture(pal, seed = 3) {
       if (x === 0 || y === 0) t = 0.04; else if (x === 1 || y === 1) t += 0.2; else if (x === 31 || y === 31) t -= 0.15;
       if (kind < 0.25 && x > 3 && x < 28 && y > 3 && y < 28 && y % 3 === 0) t -= 0.25; // grille
       let c = stepRamp(base, clamp(t, 0, 1));
-      if (kind > 0.9 && (y < 5 || y > 26) && ((x + y) >> 2) % 2 === 0) c = mix(warn, [30, 20, 10], 0.25);
+      if (kind > 0.97 && (y < 4) && ((x + y) >> 2) % 2 === 0) c = mix(warn, [30, 20, 10], 0.25);
       p.set(bx + x, by + y, c);
     }
     for (const [rx, ry] of [[3, 3], [28, 3], [3, 28], [28, 28]]) { p.set(bx + rx, by + ry, stepRamp(base, 0.95)); p.set(bx + rx + 1, by + ry + 1, stepRamp(base, 0.05)); }
-    if (kind > 0.6 && kind < 0.7) for (let x = 6; x < 26; x++) p.set(bx + x, by + 16, mix(accent, [255, 255, 255], 0.1));
+    if (kind > 0.6 && kind < 0.66) for (let x = 12; x < 20; x++) p.set(bx + x, by + 16, mix(accent, [0, 0, 0], 0.35));
   }
   for (let k = 0; k < 30; k++) { let x = rng.int(0, S), y = rng.int(0, S); for (let i = 0; i < rng.int(3, 10); i++) { p.shade(x, y, 1.18); x++; if (rng.chance(0.3)) y++; } } // scratches
   return p.tex();
