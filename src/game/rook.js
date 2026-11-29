@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { cbox, taper } from '../render/geo.js';
 import { glow } from '../render/materials.js';
 import { GRAD, DETAIL } from '../render/materials.js';
 // Rook: crimson hood + short cloak, charcoal armour, pale ceramic plates, luminous weapon core.
 // Built from primitives at a scale where 0.045u ~= 1 screen pixel, then animated procedurally.
 const M = (c, e, k = 'bevel') => { const m = new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(k ? 1.16 : 1), gradientMap: GRAD, map: k ? DETAIL[k] : null }); if (e) { m.emissive = new THREE.Color(e); } return m; };
-function bx(w, h, d, m, x = 0, y = 0, z = 0, parent) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; if (parent) parent.add(o); return o; }
+function bx(w, h, d, m, x = 0, y = 0, z = 0, parent) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; if (parent) parent.add(o); return o; }
 
 // hood: hexagonal hood that comes to a drooping point behind the head
 function hoodGeo() {

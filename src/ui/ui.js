@@ -270,6 +270,7 @@ export class GameUI {
     const b = g.boss; if (b && !b.dead) { const bw = 270, bx0 = Math.round((W - bw) / 2) - 40, by = H - 38; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, by - 4, bw + 16, 34);
       f.draw(x, this.bossName, bx0, by, UI.ink, 1, 'left'); f.draw(x, this.bossTitle, bx0, by + 22, '#a0aab8', 1, 'left');
       this.bar(bx0, by + 13, bw * intro, 6, b.hp / b.maxHp, b.invulnerable ? '#888' : (Math.sin(this.t * 30) > 0 && b.flash > 0.3 ? '#ffd8a0' : '#e8762a'), '#201008', 10); x.fillStyle = '#ffd36a'; x.fillRect(bx0 + Math.round(bw * 0.55), by + 11, 1, 10);
+      if (b.phasing) f.draw(x, 'PHASE-SHIFTING', bx0 + bw, by, Math.sin(this.t * 12) > 0 ? UI.violet : UI.ink, 1, 'right');
       if (b.phase === 2) f.draw(x, 'PHASE II', bx0 + bw, by + 22, UI.orange, 1, 'right'); }
     // --- interaction prompt
     const it = g.nearInteract; if (it && !this.menu) { const s = g.iso.toScreen(new THREE.Vector3(it.x, 2.2, it.z)); const label = it.label || it.kind; const tw = f.width(label) + 24; const px = Math.round(Math.max(4, Math.min(W - tw - 4, s.x - tw / 2))), py = Math.round(s.y - 14 + Math.sin(this.t * 4));

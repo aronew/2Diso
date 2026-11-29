@@ -1,10 +1,11 @@
 import * as THREE from 'three';
+import { cbox, taper } from '../render/geo.js';
 import { GRAD, glow, DETAIL } from '../render/materials.js';
 import { STATUS } from './combat.js';
 import { markCharacter } from '../render/pipeline.js';
 // Machine enemies. Every attack = windup (telegraphed) -> active -> recovery (punish window).
 const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.16), gradientMap: GRAD, map: DETAIL.plate });
-function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
+function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
 export const ENEMY_DEFS = {
@@ -87,7 +88,7 @@ export class Enemy {
         bx(b, 0.46, 0.8, 0.36, body, 0, 1.15, 0).rotation.x = 0.35; bx(b, 0.62, 0.22, 0.42, plate, 0, 1.5, 0.08).rotation.x = 0.35; // torso + shoulder mantle
         const cowl = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.5, 6), dark); cowl.position.set(0, 1.78, 0.2); cowl.rotation.x = 0.6; cowl.castShadow = true; b.add(cowl);
         bx(b, 0.22, 0.05, 0.05, this.eyeMat, 0, 1.66, 0.42).castShadow = false; bx(b, 0.06, 0.06, 0.05, this.eyeMat, 0.08, 1.58, 0.42).castShadow = false;
-        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.14, 0.95, 0.14, body, 0.18 * s, 0.48, -0.1); L.rotation.z = 0.15 * s; this.parts.legs.push(L); bx(b, 0.18, 0.12, 0.3, plate, 0.2 * s, 0.06, 0.0); }
+        this.parts.legs = []; for (const s of [-1, 1]) { const L = bx(b, 0.14, 0.95, 0.14, plate, 0.18 * s, 0.48, -0.1); L.rotation.z = 0.15 * s; this.parts.legs.push(L); bx(b, 0.18, 0.12, 0.3, plate, 0.2 * s, 0.06, 0.0); }
         this.parts.blades = []; for (const s of [-1, 1]) { const A = new THREE.Group(); A.position.set(0.2 * s, 1.4, 0.1); b.add(A); bx(A, 0.05, 0.05, 0.6, plate, 0, -0.1, 0.25).rotation.x = 0.4; bx(A, 0.03, 0.08, 0.5, this.m(0x9ad8e0), 0, -0.3, 0.6).rotation.x = 0.5; this.parts.blades.push(A); }
         break;
       }
@@ -308,5 +309,5 @@ export class Enemy {
     g.lights.push(this.pos.x, 1, this.pos.z, 0xff8a3a, 6, 6);
     this.remove(); g.onEnemyDeath(this, silent);
   }
-  remove() { this.g.scene.remove(this.root, this.shadow); if (this.eliteRing) this.g.scene.remove(this.eliteRing); this.root.traverse((o) => { if (o.geometry) o.geometry.dispose(); }); }
+  remove() { this.g.scene.remove(this.root, this.shadow); if (this.eliteRing) this.g.scene.remove(this.eliteRing); }
 }

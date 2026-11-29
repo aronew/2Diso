@@ -1,4 +1,5 @@
 import * as THREE from 'three';
+import { cbox, taper } from '../render/geo.js';
 import { Enemy, ENEMY_DEFS } from './enemies.js';
 import { glow, GRAD, DETAIL } from '../render/materials.js';
 // Bosses: learnable attack sequences, phase transitions with invulnerable roar + arena change.
@@ -8,7 +9,7 @@ Object.assign(ENEMY_DEFS, {
   foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.6, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
 });
 const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.16), gradientMap: GRAD, map: DETAIL.plate });
-function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
+function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
 export class Boss extends Enemy {
@@ -51,19 +52,19 @@ export class Boss extends Enemy {
       const iron = this.m(0x3a3a44), ironL = this.m(0x5a5a66), brassL = this.m(0xc8a060), bronze = this.m(0x8a6034);
       const b = new THREE.Group(); r.add(b); P.body = b;
       // legs: armoured greaves with knee plates
-      for (const s of [-1, 1]) { bx(b, 0.42, 0.9, 0.48, iron, 0.38 * s, 0.45, 0); bx(b, 0.5, 0.35, 0.56, brassL, 0.38 * s, 0.95, 0.04); bx(b, 0.55, 0.18, 0.7, dark, 0.38 * s, 0.09, 0.08); }
+      for (const s of [-1, 1]) { const lg = new THREE.Mesh(taper(0.48, 0.9, 0.52, 0.8), iron); lg.position.set(0.38 * s, 0.45, 0); lg.castShadow = true; b.add(lg); bx(b, 0.5, 0.35, 0.56, brassL, 0.38 * s, 0.95, 0.04); bx(b, 0.55, 0.18, 0.7, dark, 0.38 * s, 0.09, 0.08); }
       bx(b, 1.1, 0.4, 0.7, dark, 0, 1.25, 0); // waist
       // torso: tapered, bevelled plates
-      bx(b, 1.6, 1.0, 1.0, iron, 0, 1.95, 0); bx(b, 1.3, 0.5, 0.2, ironL, 0, 2.3, 0.45); bx(b, 1.7, 0.12, 1.04, brassL, 0, 2.48, 0); bx(b, 1.7, 0.1, 1.04, brassL, 0, 1.45, 0);
+      { const tor = new THREE.Mesh(taper(1.25, 1.0, 0.85, 1.35, 1.2), iron); tor.position.set(0, 1.95, 0); tor.castShadow = true; b.add(tor); } bx(b, 1.3, 0.5, 0.2, ironL, 0, 2.3, 0.45); bx(b, 1.7, 0.12, 1.04, brassL, 0, 2.48, 0); bx(b, 1.7, 0.1, 1.04, brassL, 0, 1.45, 0);
       // furnace chest grille
       bx(b, 0.8, 0.6, 0.12, dark, 0, 1.85, 0.5); for (let i = 0; i < 4; i++) bx(b, 0.08, 0.5, 0.06, ironL, -0.27 + i * 0.18, 1.85, 0.58);
       bx(b, 0.7, 0.5, 0.04, this.coreMat, 0, 1.85, 0.54).castShadow = false;
       // head + crown
       bx(b, 0.62, 0.5, 0.58, dark, 0, 2.78, 0.1); bx(b, 0.5, 0.06, 0.04, this.eyeMat, 0, 2.8, 0.4).castShadow = false; bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
-      for (let i = 0; i < 5; i++) { const sp = bx(b, 0.1, 0.32 + (i === 2 ? 0.2 : 0), 0.1, brassL, -0.28 + i * 0.14, 3.3 + (i === 2 ? 0.1 : 0), 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.12; }
+      for (let i = 0; i < 5; i++) { const hh = 0.36 + (i === 2 ? 0.26 : 0); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, hh, 4), brassL); sp.position.set(-0.28 + i * 0.14, 3.16 + hh / 2, 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.14; sp.castShadow = true; b.add(sp); } // tapered crown spikes
       // pauldrons: asymmetric (huge left, smaller right)
-      bx(b, 0.9, 0.55, 1.0, bronze, -1.05, 2.35, 0).rotation.z = 0.25; bx(b, 0.95, 0.12, 1.05, brassL, -1.05, 2.62, 0).rotation.z = 0.25;
-      bx(b, 0.6, 0.4, 0.7, ironL, 1.0, 2.35, 0).rotation.z = -0.2;
+      for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(taper(0.95 - i * 0.08, 0.2, 1.05 - i * 0.06, 0.85), i % 2 ? brassL : bronze); l.position.set(-1.0 - i * 0.07, 2.62 - i * 0.17, 0); l.rotation.z = 0.25 + i * 0.12; l.castShadow = true; b.add(l); } // layered lames
+      for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(taper(0.62 - i * 0.06, 0.16, 0.72, 0.85), i % 2 ? brassL : ironL); l.position.set(0.98 + i * 0.05, 2.5 - i * 0.14, 0); l.rotation.z = -0.2 - i * 0.1; l.castShadow = true; b.add(l); }
       // hammer arm (right, massive)
       const A = new THREE.Group(); A.position.set(1.05, 2.1, 0); b.add(A); bx(A, 0.36, 0.8, 0.36, iron, 0, -0.4, 0); bx(A, 0.44, 0.3, 0.44, brassL, 0, -0.85, 0);
       P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
@@ -75,7 +76,7 @@ export class Boss extends Enemy {
     }
   }
   resetAttackPose() { // shared recovery: any interrupted attack returns the boss to a targetable, visible, grounded state
-    this.hover = this.type === 'archivist' ? 1.6 : 0; this.intangible = false; this.root.visible = true; if (this.tg) { this.tg.dead = true; this.tg = null; } this.atk = null;
+    this.hover = this.type === 'archivist' ? 1.6 : 0; this.intangible = false; this.phasing = false; this.root.visible = true; if (this.tg) { this.tg.dead = true; this.tg = null; } if (this.atk?.ghost) { this.g.scene.remove(this.atk.ghost); this.atk.gm.dispose(); } this.atk = null;
   }
   pick() {
     const pools = {
@@ -132,9 +133,16 @@ export class Boss extends Enemy {
         if (A.t > 2.6) done = true; break;
       }
       case 'seekers': { if (A.t > A.n * 0.25 && A.n < 6) { const a = this.toP + (A.n - 2.5) * 0.5; this.shoot(a, 4, { r: 0.2, curve: (A.n % 2 ? 1 : -1) * 0.9, col: [0.6, 2.4, 3.2], life: 3.5 }); A.n++; } if (A.t > 2) done = true; break; }
-      case 'blink': { if (A.n === 0) { A.n = 1; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); this.root.visible = false; this.intangible = true; }
-        if (A.t > 0.6 && A.n === 1) { A.n = 2; const a = Math.random() * 6; for (let k = 0; k < 10; k++) { const tx = pl.pos.x + Math.cos(a + k) * 6, tz = pl.pos.z + Math.sin(a + k) * 6; if (g.world.walkableAt(tx, tz)) { this.pos.set(tx, 0, tz); break; } } this.root.visible = true; this.intangible = false; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); for (let i = 0; i < 12; i++) this.shoot(i / 12 * Math.PI * 2, 4.5, { y: 1.5 }); }
-        if (A.t > 1.3) done = true; break; }
+      case 'blink': { // phase-shift: readable departure ghost, telegraphed destination, bubble column, then re-forms
+        if (A.n === 0) { A.n = 1; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); g.fx.ring(this.pos.x, this.pos.z, [1.2, 0.4, 2], 3, 0.5);
+          const ghost = this.root.clone(true); const gm = glow(0xb48cff, 1.2, { transparent: true, opacity: 0.5, additive: true }); ghost.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; } o.layers.set(1); }); g.scene.add(ghost); A.ghost = ghost; A.gm = gm;
+          this.root.visible = false; this.intangible = true; this.phasing = true;
+          const a = Math.random() * 6; A.dx = this.pos.x; A.dz = this.pos.z; for (let k = 0; k < 10; k++) { const tx = pl.pos.x + Math.cos(a + k) * 6, tz = pl.pos.z + Math.sin(a + k) * 6; if (g.world.walkableAt(tx, tz)) { A.dx = tx; A.dz = tz; break; } }
+          this.tg = this.telegraph({ shape: 'circle', x: A.dx, z: A.dz, r: 2.2, dur: 0.9, col: 0xb48cff }); }
+        if (A.ghost) { A.gm.opacity = Math.max(0, 0.5 - A.t * 0.8); A.ghost.position.y += sdt * 1.5; }
+        if (A.n === 1 && Math.random() < 0.6) g.fx.p({ x: A.dx + (Math.random() - 0.5) * 1.2, y: 0, z: A.dz + (Math.random() - 0.5) * 1.2, vy: 2 + Math.random() * 2, life: 0.5, size: 2, add: false, c0: [0.6, 0.9, 1, 0.8], c1: [0.6, 0.9, 1, 0] });
+        if (A.t > 0.9 && A.n === 1) { A.n = 2; this.pos.set(A.dx, 0, A.dz); this.root.visible = true; this.intangible = false; this.phasing = false; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); g.fx.ring(this.pos.x, this.pos.z, [1.2, 0.4, 2], 3, 0.4); for (let i = 0; i < 12; i++) this.shoot(i / 12 * Math.PI * 2, 4.5, { y: 1.5 }); }
+        if (A.t > 1.6) { done = true; if (A.ghost) { g.scene.remove(A.ghost); A.gm.dispose(); } } break; }
       case 'sweep': { // rotating telegraphed beam
         if (A.n === 0) { A.n = 1; A.a = this.toP - 1.4; A.dir = Math.random() < 0.5 ? 1 : -1; if (A.dir < 0) A.a = this.toP + 1.4; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: A.a, len: 16, w: 0.8, dur: 0.8 }); g.audio.play('telegraph'); }
         if (A.t > 0.8 && A.t < 3.0) { A.a += A.dir * sdt * 1.25; const len = g.world.raycast(this.pos.x, this.pos.z, Math.cos(A.a), Math.sin(A.a), 16); g.beamFx(this.pos.x, 1.6, this.pos.z, A.a, len, [2.6, 0.5, 3.2], true);

@@ -1,7 +1,8 @@
 import * as THREE from 'three';
+import { cbox, taper } from './geo.js';
 import { toon, toonD, glow } from './materials.js';
 // Procedural prop library. Each builder returns { obj, light?, emit?, block? }.
-const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
+const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(cbox(w, h, d), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
 const cyl = (rt, rb, h, seg, m, x = 0, y = 0, z = 0) => { const g = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, seg), m); g.position.set(x, y, z); g.castShadow = true; g.receiveShadow = true; return g; };
 const glowOnly = (o) => { o.castShadow = false; o.receiveShadow = false; return o; };
 

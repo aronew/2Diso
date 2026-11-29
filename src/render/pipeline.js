@@ -25,7 +25,8 @@ export class Pipeline {
     this.rtNormal = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
     // character mask (R = hero, G = enemies/NPCs) with its own depth: exterior outlines, rim light, x-ray
     this.rtMask = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
-    this.maskHero = new THREE.MeshBasicMaterial({ color: 0xff0000 }); this.maskOther = new THREE.MeshBasicMaterial({ color: 0x00ff00 });
+    this.maskHero = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    this.maskOther = new THREE.ShaderMaterial({ uniforms: { uId: { value: 1 } }, vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvoid main(){ \n#include <begin_vertex>\n#include <project_vertex>\n }`, fragmentShader: `uniform float uId; void main(){ gl_FragColor = vec4(0., uId, 0., 1.); }` });
     const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType };
     this.bloomA = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
     this.bloomB = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
@@ -90,13 +91,16 @@ export class Pipeline {
         }
         // --- character silhouettes: exterior 1px outline, top rim light, x-ray when occluded ---
         vec2 mk = texture2D(tMask, uv).rg; float md = texture2D(tMaskDepth, uv).r;
-        float isChar = max(mk.r, mk.g);
+        float isChar = max(mk.r, mk.g) > 0.1 ? 1. : 0.;
         if (isChar > 0.5) {
           bool hidden = md > d + thr * 3.;
           if (hidden) { if (mk.r > 0.5) col = mix(col, vec3(0.6,0.06,0.1), 0.5); }
-          else {
-            float mUp = max(texture2D(tMask, uv + vec2(0., px.y)).r, texture2D(tMask, uv + vec2(0., px.y)).g);
-            float mUp2 = max(texture2D(tMask, uv + vec2(0., px.y*2.)).r, texture2D(tMask, uv + vec2(0., px.y*2.)).g);
+          else { // seam between two overlapping characters: darken the farther one's edge pixels
+            for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y);
+              vec2 nk = texture2D(tMask, uv + o).rg; float nd2 = texture2D(tMaskDepth, uv + o).r;
+              if (max(nk.r, nk.g) > 0.1 && (abs(nk.g - mk.g) > 0.02 || (nk.r > 0.5) != (mk.r > 0.5)) && nd2 < md - thr) { col = mix(col, uOutline, 0.85); break; } }
+            float mUp = max(texture2D(tMask, uv + vec2(0., px.y)).r, texture2D(tMask, uv + vec2(0., px.y)).g) > 0.1 ? 1. : 0.;
+            float mUp2 = max(texture2D(tMask, uv + vec2(0., px.y*2.)).r, texture2D(tMask, uv + vec2(0., px.y*2.)).g) > 0.1 ? 1. : 0.;
             if (mUp < 0.5) col = col * 1.28 + col / (max(col.r, max(col.g, col.b)) + 0.001) * 0.03;
             else if (mUp2 < 0.5) col = col * 1.1;
           }
@@ -105,7 +109,7 @@ export class Pipeline {
           float n2 = max(texture2D(tMask, uv - vec2(px.x,0.)).r, texture2D(tMask, uv - vec2(px.x,0.)).g);
           float n3 = max(texture2D(tMask, uv + vec2(0.,px.y)).r, texture2D(tMask, uv + vec2(0.,px.y)).g);
           float n4 = max(texture2D(tMask, uv - vec2(0.,px.y)).r, texture2D(tMask, uv - vec2(0.,px.y)).g);
-          if (max(max(n1,n2),max(n3,n4)) > 0.5) {
+          if (max(max(n1,n2),max(n3,n4)) > 0.1) {
             float nd = min(min(texture2D(tMaskDepth, uv + vec2(px.x,0.)).r, texture2D(tMaskDepth, uv - vec2(px.x,0.)).r), min(texture2D(tMaskDepth, uv + vec2(0.,px.y)).r, texture2D(tMaskDepth, uv - vec2(0.,px.y)).r));
             if (nd <= d + thr * 3.) col = mix(col, uOutline, 0.88);
           }
@@ -120,7 +124,7 @@ export class Pipeline {
         col = mix(col, uMist, mist * uMistAmt * (1. - vf));
         // --- bloom ---
         vec3 bl = texture2D(tBloom1, uv).rgb * 0.75 + texture2D(tBloom2, uv).rgb * 0.22; // sampled on the low-res grid; tight halos
-        float bM = max(bl.r, max(bl.g, bl.b)) * uBloom; float bQ = max(floor(bM * 28. + 0.5 + bayer(tp) * 0.5) / 28., 0.); bl = bM > 0.001 ? bl * uBloom / bM * bQ : vec3(0.); // luminance-only steps keep the light's hue bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
+        float bM = max(bl.r, max(bl.g, bl.b)) * uBloom; float bQ = max(floor(bM * 28. + 0.5 + bayer(tp) * 0.5 * (isChar > 0.5 ? 0. : 1.)) / 28., 0.); bl = bM > 0.001 ? bl * uBloom / bM * bQ : vec3(0.); // luminance-only steps keep the light's hue bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
         col += bl;
         col *= uExposure;
         col = aces(col);
@@ -137,7 +141,7 @@ export class Pipeline {
         col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
         float dAmt = uDither * (isChar > 0.5 ? 0. : 0.6) * mix(0.12, 1., smoothstep(0.2, 0.6, n.y));
-        float lum0 = max(dot(col, vec3(0.299,0.587,0.114)), 0.02); col += col / lum0 * bayer(tp) * dAmt / 40. * 0.6; // luminance-only dither keeps hue
+        float lum0 = max(dot(col, vec3(0.299,0.587,0.114)), 0.02); col += col / lum0 * bayer(tp) * dAmt / 40. * 0.6 * smoothstep(0.06, 0.2, lum0); // luminance-only dither keeps hue
         col = floor(col * 40. + 0.5) / 40.;
         gl_FragColor = vec4(col, 1.);
       }` ,
@@ -196,7 +200,11 @@ export class Pipeline {
 }
 
 // Isometric orthographic camera with pixel-grid snapping (removes texel crawl when moving).
-export function markCharacter(root, layer) { root.traverse((o) => { if (o.isMesh) o.layers.enable(layer); }); }
+let _maskId = 0;
+export function markCharacter(root, layer) {
+  const id = 0.2 + ((_maskId++ * 0.137) % 0.8); // distinct mask value per character instance
+  root.traverse((o) => { if (!o.isMesh) return; o.layers.enable(layer); o.userData.maskId = id; o.onBeforeRender = (r, sc, cam, geo, mat) => { if (mat.uniforms && mat.uniforms.uId) { mat.uniforms.uId.value = o.userData.maskId; mat.uniformsNeedUpdate = true; } }; });
+}
 export class IsoCamera {
   constructor() {
     this.subpixel = false;

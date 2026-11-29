@@ -3,6 +3,7 @@ import { World, T } from './world.js';
 import { makeProp } from '../render/props.js';
 import { glow, toon, toonD } from '../render/materials.js';
 import { RNG } from '../core/rng.js';
+import { cbox } from '../render/geo.js';
 import { markCharacter } from '../render/pipeline.js';
 import { PAL } from '../data/palettes.js';
 // Builds playable spaces: procedural dungeons, The Last Ember hub, and the training deck.
@@ -52,7 +53,7 @@ function placeProp(game, lv, p, rng) {
 
 function npcModel(colors) {
   const g = new THREE.Group(); const m = (c) => toonD(c, 'bevel');
-  const b = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  const b = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(cbox(w, h, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
   for (const s of [-1, 1]) b(0.13, 0.6, 0.15, m(colors.legs), 0.1 * s, 0.3, 0);
   b(0.36, 0.46, 0.24, m(colors.body), 0, 0.85, 0); b(0.38, 0.12, 0.26, m(colors.trim), 0, 0.66, 0);
   for (const s of [-1, 1]) { const a = b(0.1, 0.42, 0.11, m(colors.body), 0.24 * s, 0.82, 0); a.rotation.z = 0.12 * s; }
@@ -99,7 +100,7 @@ function placeInteractable(game, lv, p, rng) {
 
 export function buildDropship(g, pal) { // "Cinderwing" drop-shuttle: cockpit canopy, swept wings, twin nacelles, landing gear, ramp
   const hull = toonD(0x484e5a), hullD = toonD(0x2c313a), dark = toonD(0x1a1d24), plate = toonD(0x9a9488), ochre = toon(0xc8a060);
-  const b = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+  const b = (w, h, d, m, x, y, z, rx = 0, ry = 0, rz = 0) => { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.rotation.set(rx, ry, rz); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
   // fuselage (tapered via stacked boxes)
   b(1.7, 0.9, 2.6, hull, 0, 1.15, -0.2); b(1.4, 0.7, 1.0, hull, 0, 1.15, 1.45); b(1.0, 0.5, 0.6, hullD, 0, 1.1, 2.2);
   b(1.75, 0.12, 2.65, hullD, 0, 1.62, -0.2); b(0.18, 0.04, 2.4, ochre, 0.5, 1.69, -0.3); b(0.18, 0.04, 2.4, ochre, -0.5, 1.69, -0.3); // cream racing stripes only
@@ -151,8 +152,8 @@ function addUnderlay(game, lv, planet, W, H) {
       // voronoi crust plates drifting over a three-tone molten flow
       vec2 cell(vec2 p){ vec2 i = floor(p); float md = 9.; vec2 mv = vec2(0.); for (int y=-1;y<=1;y++) for (int x=-1;x<=1;x++){ vec2 g = vec2(float(x),float(y)); vec2 o = vec2(h(i+g), h(i+g+17.)); o = 0.5 + 0.35*sin(uT*0.15 + 6.28*o); vec2 r = g + o - fract(p); float d = dot(r,r); if (d < md) { md = d; mv = i + g; } } return vec2(sqrt(md), h(mv)); }
       void main(){ vec2 p = floor(vW.xz * 8.) / 8.; vec2 flow = p + vec2(uT * 0.12, uT * 0.05);
-        vec2 c = cell(flow * 0.35); float crack = smoothstep(0.30, 0.42, c.x); // 1 inside plate, 0 at seams
-        float heat = n(p * 0.5 - vec2(0., uT * 0.2)) * 0.6 + n(p * 1.7 + uT * 0.3) * 0.4;
+        vec2 warp = vec2(n(p * 0.15 + 3.), n(p * 0.15 - 7.)) * 2.5; vec2 c = cell((flow + warp) * (0.28 + 0.14 * n(p * 0.05))); float crack = smoothstep(0.30, 0.42, c.x); // 1 inside plate, 0 at seams
+        float heat = n(vec2(p.x * 0.25, p.y * 1.2) - vec2(uT * 0.25, 0.)) * 0.6 + n(p * 1.7 + uT * 0.3) * 0.4; // stretched = flow streaks
         vec3 molten = heat > 0.62 ? vec3(2.2, 1.1, 0.25) : heat > 0.45 ? vec3(1.4, 0.4, 0.06) : vec3(0.7, 0.12, 0.03);
         vec3 crust = mix(vec3(0.05, 0.035, 0.035), vec3(0.11, 0.06, 0.05), c.y) * (0.85 + 0.15 * step(0.5, fract(c.y * 7.)));
         float plate = crack * step(0.25, c.y); // some cells are open molten pools
@@ -267,10 +268,24 @@ export function buildHubLevel(game, save) {
   paint(27, 33.4, 10, 0.12, 0xb8862a); paint(27, 40.5, 10, 0.12, 0xb8862a); paint(27, 33.4, 0.12, 7.2, 0xb8862a); paint(36.9, 33.4, 0.12, 7.2, 0xb8862a);
   for (let i = 0; i < 6; i++) paint(26 + i * 2.2, 41.9, 1.0, 0.3, i % 2 ? 0x2a2a2a : 0xc8902a);
   // worn walkway paint: dashed 2-3px off-white strokes that stop short of walls and props
-  for (let z = 12.2; z < 25; z += 1.6) { paint(30.6, z, 0.09, 0.9, 0x9a968a); paint(33.3, z, 0.09, 0.9, 0x9a968a); }
-  for (let x = 19; x < 21; x += 1.6) paint(x, 17.2, 0.9, 0.09, 0x9a968a); for (let x = 43.2; x < 45; x += 1.6) paint(x, 17.2, 0.9, 0.09, 0x9a968a);
+  // one purposeful route: hangar pad -> mess -> bridge. Solid worn edge lines + long dashes (value ~0.45)
+  for (const ex of [30.3, 33.6]) paint(ex, 10.5, 0.1, 22, 0x5c5a54);
+  for (let z = 11; z < 32; z += 1.25) paint(31.85, z, 0.1, 0.95, 0x6e6a60);
   // deck clutter: hoses, toolboxes, fuel drums, oil puddles
   for (const [kind, x, z, rot] of [['cables', 24.5, 36.5, 0.4], ['cables', 39.5, 30.5, 1.2], ['barrel', 24.5, 29.5], ['barrel', 25.3, 29.8], ['crate', 38.5, 41.5], ['crate', 6.5, 22.5], ['barrel', 47.5, 13.5], ['cables', 50.5, 22.5, 0.2], ['crate', 15.5, 27.5], ['cables', 8.5, 36.5, 2.0], ['rubble', 59.5, 24.5], ['crate', 45.5, 34.5]]) R(kind, x, z, rot);
+  // hero prop: maintenance gantry over the hangar with a hoisted engine, work lights and chain
+  { const G = new THREE.Group(); G.position.set(40, 0, 37); const st = toonD(0x3a404a), y = toon(0xc8902a);
+    for (const [px, pz] of [[-1.6, -1.2], [1.6, -1.2], [-1.6, 1.2], [1.6, 1.2]]) { const c = new THREE.Mesh(cbox(0.22, 3.4, 0.22), st); c.position.set(px, 1.7, pz); c.castShadow = true; G.add(c); }
+    for (const pz of [-1.2, 1.2]) { const bm = new THREE.Mesh(cbox(3.5, 0.25, 0.25), st); bm.position.set(0, 3.45, pz); bm.castShadow = true; G.add(bm); }
+    const tr = new THREE.Mesh(cbox(0.4, 0.25, 2.7), y); tr.position.set(0.3, 3.45, 0); G.add(tr);
+    const ch = new THREE.Mesh(new THREE.BoxGeometry(0.05, 1.3, 0.05), st); ch.position.set(0.3, 2.7, 0); G.add(ch);
+    const eng = new THREE.Group(); eng.position.set(0.3, 1.6, 0); G.add(eng);
+    eng.add(new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 1.3, 10), toonD(0x5a6270))).rotation.z = Math.PI / 2;
+    const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.6, 0.3, 10), glow(0xff8a2a, 1.6)); noz.rotation.z = Math.PI / 2; noz.position.x = -0.75; eng.add(noz);
+    for (let i = 0; i < 3; i++) { const r = new THREE.Mesh(new THREE.TorusGeometry(0.6, 0.05, 4, 12), toon(0x2a2e36)); r.rotation.y = Math.PI / 2; r.position.x = -0.4 + i * 0.4; eng.add(r); }
+    eng.traverse((o) => { if (o.isMesh) o.castShadow = true; }); game.scene.add(G); lv.props.push(G);
+    for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 0], [0, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) W.set(40 + dx, 37 + dz, T.LOW);
+    game.lights.addStatic(40, 3.2, 37, 0xffd8a0, 3.4, 7); game.lights.addStatic(38.5, 0.8, 37, 0xff8a2a, 1.2, 3, 0.2); }
   const puddle = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), toon(0x0c1016)); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(x, 0.007, z); game.scene.add(m); lv.props.push(m); };
   puddle(26.5, 38.5, 0.7); puddle(37.5, 31.5, 0.5); puddle(54.5, 21.5, 0.6); puddle(8.5, 20.5, 0.5);
   lv.spawn = { x: 32, z: 30 };
