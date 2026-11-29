@@ -35,7 +35,7 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x45434e, 0x1c1a20, 0xd0a868, 0x8a5a30] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
+    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x45434e, 0x1c1a20, 0xd0a868, 0x8a5a30] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0x9a9282, 0x8a4a2a];
     const body = this.m(T[0]), dark = this.m(T[1]), plate = this.m(T[2]), rust = this.m(T[3]);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
