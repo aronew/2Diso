@@ -303,8 +303,22 @@ export class GameUI {
   hudRects() { const g = this.g, r = [[8, 8, 150, 50], [W - 168, H - 44, 160, 36]]; if (g.run) { if (!(g.boss && !g.boss.dead)) r.push([W - 120, 8, 112, 66]); r.push([W - 96, g.boss && !g.boss.dead ? 8 : 80, 88, 26]); } if (g.boss && !g.boss.dead) r.push([W / 2 - 183, H - 42, 286, 36]); if (g.mode === 'lab') r.push([8, 54, 150, 22]); return r; }
   drawWorldText() {
     const g = this.g, x = this.x; const v = new THREE.Vector3();
-    for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); for (const [rx, ry, rw, rh] of this.hudRects()) if (s.x > rx - 10 && s.x < rx + rw + 10 && s.y > ry - 6 && s.y < ry + rh + 4) s.y = ry + rh + 6; const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
-      x.globalAlpha = a; const sc = t.big || (t.crit && !t.fixed) ? 2 : 1; const pop = t.t < 0.08 && !t.fixed ? 1 : 0; font.draw(x, t.txt + (t.crit && !t.fixed ? '!' : ''), s.x, s.y - pop, t.col, sc + (pop && sc === 1 ? 0 : 0), 'center'); x.globalAlpha = 1; }
+    // --- label layout: target-anchored stacks above the HP bar, then greedy vertical de-overlap ---
+    const labels = [];
+    for (const t of g.texts) {
+      const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
+      const sc = t.big ? 2 : 1; const txt = t.txt + (t.crit && t.kind === 'num' ? '!' : ''); const w = font.width(txt, sc), h = 7 * sc + 2;
+      let sx, sy;
+      if (t.target) { const e = t.target; v.set(e.pos.x, 1.2 + e.hover + e.radius * 1.2, e.pos.z); const p = g.iso.toScreen(v); const rise = Math.min(1, t.t / 0.25) * 6;
+        const stack = g.texts.filter((o) => o.target === e && o.t < o.life); const slot = t.kind === 'status' ? 0 : 1 + stack.filter((o) => o.kind === 'num').indexOf(t);
+        sx = p.x + (t.jx || 0) + (e.boss ? e.radius * 30 : 0); sy = p.y - 12 - slot * 10 - rise; }
+      else { v.set(t.x, t.y, t.z); const p = g.iso.toScreen(v); sx = p.x; sy = p.y; }
+      labels.push({ t, txt, sc, a, w, h, x: Math.round(sx - w / 2), y: Math.round(sy) });
+    }
+    labels.sort((p, q) => q.y - p.y); const placed = [];
+    for (const L of labels) { for (let guard = 0; guard < 12; guard++) { const hit = placed.find((P) => L.x < P.x + P.w + 2 && L.x + L.w + 2 > P.x && L.y < P.y + P.h && L.y + L.h > P.y); if (!hit) break; L.y = hit.y - L.h; }
+      for (const [rx, ry, rw, rh] of this.hudRects()) if (L.x + L.w > rx - 4 && L.x < rx + rw + 4 && L.y + L.h > ry - 2 && L.y < ry + rh + 2) L.y = ry + rh + 4;
+      placed.push(L); x.globalAlpha = L.a; font.draw(x, L.txt, L.x, L.y, L.t.col, L.sc, 'left'); x.globalAlpha = 1; }
     // enemy health pips for damaged enemies
     for (const e of g.enemies) { if (e.dead || e.boss || e.hp >= e.maxHp) continue; v.set(e.pos.x, 1.2 + e.hover + e.radius * 1.2, e.pos.z); const s = g.iso.toScreen(v); const w = Math.round(14 + e.radius * 14); this.bar(Math.round(s.x - w / 2), Math.round(s.y - 6), w, 2, e.hp / e.maxHp, e.elite ? '#ffd36a' : '#ff4a2a', '#200808');
       let sx = Math.round(s.x - w / 2); for (const k of Object.keys(e.status)) { x.fillStyle = { burn: '#ff9a3c', shock: '#5ce6ff', corrode: '#7cf2a0', chill: '#c0f0ff' }[k]; x.fillRect(sx, Math.round(s.y - 11), 3, 3); sx += 4; } }

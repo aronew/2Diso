@@ -258,7 +258,7 @@ export class Enemy {
     this.flash = 1; this.squash = 0.35;
     const w = this.def.weight; this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
     this.poise -= info.amount * (info.stagger ? 1.6 : 0.6) + (info.stagger || 0) * 15;
-    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } this.g.texts.push({ x: this.pos.x, y: 2.9 + this.hover, z: this.pos.z, txt: 'STAGGER', col: '#ffd36a', t: 0, life: 1.0, fixed: true }); }
+    if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } (() => { const old = this.g.texts.find((t) => t.target === this && t.kind === 'status'); if (old) { old.t = 0; return; } this.g.texts.push({ kind: 'status', target: this, x: this.pos.x, y: 0, z: this.pos.z, txt: 'STAGGER', col: '#ffd36a', t: 0, life: 1.0, fixed: true }); })(); }
   }
   applyStatus(s) {
     const st = this.status; const def = STATUS[s];
@@ -305,7 +305,7 @@ export class Enemy {
     // break apart: every part becomes a physical debris chunk with its own colour
     this.root.updateMatrixWorld(true); const v = new THREE.Vector3();
     this.root.traverse((o) => { if (!o.isMesh) return; o.getWorldPosition(v); const c = o.material.color; const big = Math.min(0.35, (o.geometry.boundingSphere || (o.geometry.computeBoundingSphere(), o.geometry.boundingSphere)).radius * 0.8);
-      g.fx.chunk(v.x, v.y, v.z, [Math.min(1, c.r), Math.min(1, c.g), Math.min(1, c.b)], Math.max(0.08, big), 6, 3.5 + Math.random() * 2); });
+      g.fx.chunk(v.x, v.y, v.z, [Math.min(0.8, c.r * 0.7), Math.min(0.8, c.g * 0.7), Math.min(0.8, c.b * 0.7)], Math.min(0.13, Math.max(0.06, big * 0.5)), 6, 3.5 + Math.random() * 2); });
     g.fx.explosion(this.pos.x, 0.6 + this.hover * 0.6, this.pos.z, this.radius > 0.6 ? 1.3 : 0.8, this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.3, 1] : [1, 0.45, 0.15]);
     g.audio.play(this.radius > 0.6 ? 'explode' : 'smallExplode'); g.shake(this.radius > 0.6 ? 0.45 : 0.2);
     g.lights.push(this.pos.x, 1, this.pos.z, 0xff8a3a, 6, 6);

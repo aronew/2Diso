@@ -201,11 +201,12 @@ export class Game {
   }
   dmgNumber(e, amt, crit, dot) {
     // merge rapid hits into one rising number per enemy (keeps the screen readable)
-    const ex = this.texts.find((t) => t.target === e && t.t < 0.25 && !t.fixed && t.dot === !!dot);
-    if (ex) { ex.val += amt; ex.txt = String(Math.round(ex.val)); ex.t = 0.05; ex.crit = ex.crit || crit; ex.col = ex.crit ? '#ffd36a' : ex.col; return; }
-    if (e.boss) { const n = this.texts.filter((t) => t.target === e); if (n.length >= 2) n[0].t = n[0].life; }
-    const side = e.boss ? e.radius * 1.5 : 0;
-    this.texts.push({ x: e.pos.x + side + (Math.random() - 0.5) * 0.4, y: (e.boss ? 1.0 : 1.6) + e.hover, z: e.pos.z + side, txt: String(Math.round(amt)), val: amt, col: dot ? '#ff9a3c' : crit ? '#ffd36a' : '#e9eef2', t: 0, life: 0.75, crit: e.boss ? false : crit, target: e, dot: !!dot });
+    // one label stack per target: hits within 0.3s merge into one rolling number; at most 2 numbers per target
+    const ex = this.texts.find((t) => t.target === e && t.kind === 'num' && t.age < 0.3 && t.dot === !!dot);
+    if (ex) { ex.val += amt; ex.txt = String(Math.round(ex.val)); ex.age = 0; ex.t = Math.min(ex.t, 0.1); ex.crit = ex.crit || crit; if (ex.crit && !dot) ex.col = '#ffd36a'; return; }
+    const mine = this.texts.filter((t) => t.target === e && t.kind === 'num'); if (mine.length >= 2) mine[0].t = mine[0].life;
+    const nums = this.texts.filter((t) => t.kind === 'num' && t.t < t.life); if (nums.length >= 8) nums[0].t = nums[0].life; // global cap
+    this.texts.push({ kind: 'num', x: e.pos.x, y: 0, z: e.pos.z, txt: String(Math.round(amt)), val: amt, col: dot ? '#ff9a3c' : crit ? '#ffd36a' : '#e9eef2', t: 0, age: 0, life: 0.8, crit: e.boss ? false : crit, target: e, dot: !!dot, jx: Math.round((Math.random() - 0.5) * 12) });
   }
   popText(x, z, txt, col = '#fff', big = false) { this.texts.push({ x, y: 2.1, z, txt, col, t: 0, life: 1.1, fixed: true, big }); }
   explode(x, z, r, dmg, team, col = [3, 1, 0.3], heavy = false) {
@@ -350,7 +351,7 @@ export class Game {
     for (const it of this.level.interact) { if (it.gem) { it.gem.rotation.y += dt; it.gem.position.y = 1.8 + Math.sin(this.time * 2) * 0.1; } }
     if (this.dpsLog) { this.dpsLog = this.dpsLog.filter((d) => this.time - d[0] < 3); this.labDps = this.dpsLog.reduce((a, d) => a + d[1], 0) / 3; }
     // texts
-    for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
+    for (let i = this.texts.length - 1; i >= 0; i--) { const t = this.texts[i]; t.t += dt; t.age = (t.age || 0) + dt; t.y += dt * (t.fixed ? 0.6 : 1.4) * (1 - t.t / t.life); if (t.t > t.life) this.texts.splice(i, 1); }
     this.lights.update(pl.pos, this.time); if (this.level.barrierMat) this.level.barrierMat.uniforms.uT.value = this.time; if (this.level.underlay) this.level.underlay.uniforms.uT.value = this.time;
     this.planetMat.uniforms.uT.value = this.time;
     // interaction prompt

@@ -66,15 +66,19 @@ export class Boss extends Enemy {
       // head + crown
       { const helm = new THREE.Mesh(taper(0.7, 0.62, 0.66, 0.78, 0.85), dark); helm.position.set(0, 2.86, 0.12); helm.castShadow = true; b.add(helm); }
       bx(b, 0.18, 0.5, 0.12, ironL, 0, 2.72, 0.48); bx(b, 0.56, 0.07, 0.05, this.eyeMat, 0, 2.9, 0.46).castShadow = false; // visor + nasal guard
-      for (const s of [-1, 1]) { const bd = new THREE.Mesh(taper(0.16, 0.45, 0.16, 0.3), brassL); bd.position.set(0.24 * s, 2.5, 0.44); bd.rotation.x = 0.3; b.add(bd); } // braided beard plates bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
+      for (const s of [-1, 0, 1]) { const bd = new THREE.Mesh(taper(0.18, 0.7, 0.16, 0.25), brassL); bd.position.set(0.2 * s, 2.32, 0.5); bd.rotation.x = 0.35; bd.rotation.z = s * 0.15; bd.castShadow = true; b.add(bd); } // braided beard plates hanging below the jaw bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
       for (let i = 0; i < 5; i++) { const hh = 0.36 + (i === 2 ? 0.26 : 0); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, hh, 4), brassL); sp.position.set(-0.28 + i * 0.14, 3.16 + hh / 2, 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.14; sp.castShadow = true; b.add(sp); } // tapered crown spikes
       // pauldrons: asymmetric (huge left, smaller right)
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(taper(0.95 - i * 0.08, 0.2, 1.05 - i * 0.06, 0.85), i % 2 ? brassL : bronze); l.position.set(-1.0 - i * 0.07, 2.62 - i * 0.17, 0); l.rotation.z = 0.25 + i * 0.12; l.castShadow = true; b.add(l); } // layered lames
-      for (let i = 0; i < 3; i++) { const l = new THREE.Mesh(taper(0.62 - i * 0.06, 0.16, 0.72, 0.85), i % 2 ? brassL : ironL); l.position.set(0.98 + i * 0.05, 2.5 - i * 0.14, 0); l.rotation.z = -0.2 - i * 0.1; l.castShadow = true; b.add(l); }
+      for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(taper(0.75 - i * 0.07, 0.18, 0.85 - i * 0.05, 0.8), i % 2 ? brassL : bronze); l.position.set(0.95 + i * 0.08, 2.58 - i * 0.18, 0); l.rotation.z = -0.25 - i * 0.14; l.castShadow = true; b.add(l); }
       // hammer arm (right, massive)
       const A = new THREE.Group(); A.position.set(1.05, 2.1, 0); b.add(A); bx(A, 0.36, 0.8, 0.36, iron, 0, -0.4, 0); bx(A, 0.44, 0.3, 0.44, brassL, 0, -0.85, 0);
       P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
-      bx(P.hammer, 0.24, 0.24, 2.4, ironL, 0, 0, 1.0); bx(P.hammer, 0.36, 0.36, 0.3, brassL, 0, 0, 1.75); bx(P.hammer, 0.32, 0.32, 0.25, brassL, 0, 0, 0.2); { const an = new THREE.Mesh(taper(0.7, 0.75, 1.3, 1.5, 0.75), bronze); an.position.set(0, 0, 2.2); an.rotation.x = Math.PI / 2; an.castShadow = true; P.hammer.add(an); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; // anvil head with glowing striking faces P.arm = A;
+      bx(P.hammer, 0.24, 0.24, 2.4, ironL, 0, 0, 1.0); bx(P.hammer, 0.36, 0.36, 0.3, brassL, 0, 0, 1.75); bx(P.hammer, 0.32, 0.32, 0.25, brassL, 0, 0, 0.2); { const H = new THREE.Group(); H.position.set(0, 0, 2.2); P.hammer.add(H); // anvil profile: wide face, pinched waist, horn
+        const face = new THREE.Mesh(cbox(0.95, 0.42, 1.0), bronze); face.position.set(0, 0.22, 0); face.castShadow = true; H.add(face);
+        const waist = new THREE.Mesh(taper(0.5, 0.42, 0.55, 1.6, 1.6), ironL); waist.position.set(0, -0.18, 0); waist.rotation.x = Math.PI; waist.castShadow = true; H.add(waist);
+        const foot = new THREE.Mesh(cbox(0.8, 0.18, 0.85), bronze); foot.position.set(0, -0.46, 0); H.add(foot);
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.75, 6), brassL); horn.rotation.z = Math.PI / 2; horn.position.set(0.82, 0.24, 0); horn.castShadow = true; H.add(horn); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; // anvil head with glowing striking faces P.arm = A;
       // left arm: gauntlet + chain
       const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
       // forge cape / tabard
@@ -141,12 +145,12 @@ export class Boss extends Enemy {
       case 'seekers': { if (A.t > A.n * 0.25 && A.n < 6) { const a = this.toP + (A.n - 2.5) * 0.5; this.shoot(a, 4, { r: 0.2, curve: (A.n % 2 ? 1 : -1) * 0.9, col: [0.6, 2.4, 3.2], life: 3.5 }); A.n++; } if (A.t > 2) done = true; break; }
       case 'blink': { // phase-shift: readable departure ghost, telegraphed destination, bubble column, then re-forms
         if (A.n === 0) { A.n = 1; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); g.fx.ring(this.pos.x, this.pos.z, [1.2, 0.4, 2], 3, 0.5);
-          const ghost = this.root.clone(true); const gm = glow(0xb48cff, 1.2, { transparent: true, opacity: 0.5, additive: true }); ghost.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; } o.layers.set(1); }); g.scene.add(ghost); A.ghost = ghost; A.gm = gm;
+          const ghost = this.root.clone(true); const gm = glow(0xc8a8ff, 1.6, { transparent: true, opacity: 0.7, additive: true }); ghost.traverse((o) => { if (o.isMesh) { o.material = gm; o.castShadow = false; } o.layers.set(1); }); ghost.renderOrder = 30; g.scene.add(ghost); A.ghost = ghost; A.gm = gm;
           this.root.visible = false; this.intangible = true; this.phasing = true;
-          const a = Math.random() * 6; A.dx = this.pos.x; A.dz = this.pos.z; for (let k = 0; k < 10; k++) { const tx = pl.pos.x + Math.cos(a + k) * 6, tz = pl.pos.z + Math.sin(a + k) * 6; if (g.world.walkableAt(tx, tz)) { A.dx = tx; A.dz = tz; break; } }
+          A.dx = this.pos.x; A.dz = this.pos.z; for (let k = 0; k < 24; k++) { const a = Math.random() * 6.28, tx = pl.pos.x + Math.cos(a) * 5.5, tz = pl.pos.z + Math.sin(a) * 5.5; const sp = g.iso.toScreen(new THREE.Vector3(tx, 0, tz)); if (g.world.walkableAt(tx, tz) && sp.x > 90 && sp.x < 550 && sp.y > 90 && sp.y < 280) { A.dx = tx; A.dz = tz; break; } } // destination always inside the camera safe area
           this.tg = this.telegraph({ shape: 'circle', x: A.dx, z: A.dz, r: 2.2, dur: 0.9, col: 0xb48cff }); }
-        if (A.ghost) { A.gm.opacity = Math.max(0, 0.5 - A.t * 0.8); A.ghost.position.y += sdt * 1.5; }
-        if (A.n === 1 && Math.random() < 0.6) g.fx.p({ x: A.dx + (Math.random() - 0.5) * 1.2, y: 0, z: A.dz + (Math.random() - 0.5) * 1.2, vy: 2 + Math.random() * 2, life: 0.5, size: 2, add: false, c0: [0.6, 0.9, 1, 0.8], c1: [0.6, 0.9, 1, 0] });
+        if (A.ghost) { A.gm.opacity = A.t < 0.5 ? 0.7 : Math.max(0, 0.7 - (A.t - 0.5) * 1.5); A.ghost.position.y += sdt * 0.8; }
+        if (A.n === 1) for (let q = 0; q < 3; q++) g.fx.p({ x: A.dx + (Math.random() - 0.5) * 1.0, y: 0, z: A.dz + (Math.random() - 0.5) * 1.0, vy: 3 + Math.random() * 2.5, life: 0.7, size: Math.random() < 0.4 ? 3 : 2, drag: 0.5, c0: [0.8, 2.2, 2.6, 1], c1: [0.4, 1.2, 1.6, 0] }); // bright bubble column
         if (A.t > 0.9 && A.n === 1) { A.n = 2; this.pos.set(A.dx, 0, A.dz); this.root.visible = true; this.intangible = false; this.phasing = false; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); g.fx.ring(this.pos.x, this.pos.z, [1.2, 0.4, 2], 3, 0.4); for (let i = 0; i < 12; i++) this.shoot(i / 12 * Math.PI * 2, 4.5, { y: 1.5 }); }
         if (A.t > 1.6) { done = true; if (A.ghost) { g.scene.remove(A.ghost); A.gm.dispose(); } } break; }
       case 'sweep': { // rotating telegraphed beam

@@ -20,7 +20,7 @@ const SHAPE = { circle: 0, line: 1, cone: 2, square: 3 };
 export class Telegraphs {
   constructor(scene) { this.scene = scene; this.list = []; this.geo = new THREE.PlaneGeometry(1, 1); this.geo.rotateX(-Math.PI / 2); }
   add(o) {
-    const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, uniforms: { uShape: { value: SHAPE[o.shape] }, uProg: { value: 0 }, uArc: { value: o.arc || 1.5 }, uTime: { value: 0 }, uAlpha: { value: 1 }, uCol: { value: new THREE.Color(o.col || 0xff7a1a) } } });
+    const mat = new THREE.ShaderMaterial({ vertexShader: VS, fragmentShader: FS, transparent: true, depthWrite: false, uniforms: { uShape: { value: SHAPE[o.shape] }, uProg: { value: 0 }, uArc: { value: o.arc || 1.5 }, uTime: { value: 0 }, uAlpha: { value: 1 }, uCol: { value: new THREE.Color(o.col || 0xffa21a) } } });
     const m = new THREE.Mesh(this.geo, mat); m.layers.set(1); m.renderOrder = 5; this.scene.add(m);
     const t = { ...o, mesh: m, mat, t: 0, dead: false }; this.list.push(t); this.place(t); return t;
   }

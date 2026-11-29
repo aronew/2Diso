@@ -64,6 +64,7 @@ export class World {
     const pal = this.pal, s = this.seed;
     const tex = {
       floor: opts.plate ? plateTexture(pal, s + 1) : floorTexture(pal, s + 1, 'slab'),
+      floor3: floorTexture(pal, s + 11, opts.plate ? 'grate' : 'slab'),
       floor2: opts.plate ? floorTexture({ ...pal, floor: pal.floor.map(c => c) }, s + 7, 'grate') : floorTexture(pal, s + 5, 'slab'),
       wall: wallTexture(pal, s + 2, opts.plate ? 'tech' : 'stone'),
       cap: solidNoise(pal.wall.slice(2, 5), s + 3, 32, 0.25),
@@ -71,7 +72,7 @@ export class World {
       hazard: solidNoise(pal.hazard || [0x4a1e04, 0xa8500c, 0xe08a1c, 0xffc860], s + 6, 32, 0.18),
     };
     for (const t of Object.values(tex)) t.repeat.set(1, 1);
-    const B = { floor: new QuadBuf(), floor2: new QuadBuf(), wall: new QuadBuf(), cap: new QuadBuf(), rock: new QuadBuf(), low: new QuadBuf(), hazard: new QuadBuf(), trim: new QuadBuf() };
+    const B = { floor: new QuadBuf(), floor2: new QuadBuf(), floor3: new QuadBuf(), wall: new QuadBuf(), cap: new QuadBuf(), rock: new QuadBuf(), low: new QuadBuf(), hazard: new QuadBuf(), trim: new QuadBuf() };
     const U = 1 / 8; const W = this.w, H = this.h;
     const solid = (t) => t === T.WALL;
     this.wallHeights = new Float32Array(W * H);
@@ -79,7 +80,7 @@ export class World {
       const t = this.get(x, z); if (t === T.VOID) continue;
       const x1 = x + 1, z1 = z + 1;
       if (t === T.FLOOR || t === T.DOOR || t === T.HAZARD || t === T.BRIDGE) {
-        const fb = t === T.HAZARD ? B.hazard : ((this.tag[this.idx(x, z)] & 1) ? B.floor2 : B.floor);
+        const tg = this.tag[this.idx(x, z)]; const fb = t === T.HAZARD ? B.hazard : (tg & 1) ? B.floor2 : (tg >= 0 && ((tg >> 1) % 3) === 2) ? B.floor3 : B.floor;
         const y = t === T.HAZARD ? -0.08 : 0;
         fb.quad([x, y, z], [x, y, z1], [x1, y, z1], [x1, y, z], [0, 1, 0], [[x * U, z * U], [x * U, z1 * U], [x1 * U, z1 * U], [x1 * U, z * U]]);
         // cliff sides facing camera (+x / +z) when neighbour is void
@@ -122,7 +123,7 @@ export class World {
       }
     }
     const mats = {
-      floor: toon(0xffffff, { map: tex.floor }), floor2: toon(0xffffff, { map: tex.floor2 }), wall: toon(0xffffff, { map: tex.wall }),
+      floor: toon(0xffffff, { map: tex.floor }), floor2: toon(0xffffff, { map: tex.floor2 }), floor3: toon(0xe8e4dc, { map: tex.floor3 }), wall: toon(0xffffff, { map: tex.wall }),
       cap: toon(0xffffff, { map: tex.cap }), rock: toon(0x8a8a9a, { map: tex.rock }), low: toon(0xd0c8c0, { map: tex.wall }),
       hazard: new THREE.MeshBasicMaterial({ map: tex.hazard, color: new THREE.Color(2.2, 1.3, 0.8) }), trim: glow(pal.accent, 1.4),
     };
