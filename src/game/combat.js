@@ -14,7 +14,7 @@ export class Projectiles {
     this.g = game; this.list = [];
     const mk = (geo, mat, n) => { const m = new THREE.InstancedMesh(geo, mat, n); m.count = 0; m.frustumCulled = false; m.instanceColor = new THREE.InstancedBufferAttribute(new Float32Array(n * 3), 3); game.scene.add(m); return m; };
     const white = new THREE.MeshBasicMaterial({ color: 0xffffff, toneMapped: false });
-    this.boltMesh = mk(new THREE.BoxGeometry(0.07, 0.07, 1), white, 400);
+    this.boltMesh = mk(new THREE.BoxGeometry(0.1, 0.1, 1), white, 400);
     this.orbMesh = mk(new THREE.IcosahedronGeometry(1, 1), white, 600);
     this.orbCore = mk(new THREE.IcosahedronGeometry(1, 0), white, 600);
   }

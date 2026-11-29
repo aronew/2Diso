@@ -93,12 +93,12 @@ export class Pipeline {
         float isChar = max(mk.r, mk.g);
         if (isChar > 0.5) {
           bool hidden = md > d + thr * 3.;
-          if (hidden) col = mix(col, mk.r > 0.5 ? vec3(0.75,0.12,0.16) : vec3(0.5,0.18,0.1), 0.45);
+          if (hidden) { if (mk.r > 0.5) col = mix(col, vec3(0.6,0.06,0.1), 0.5); }
           else {
             float mUp = max(texture2D(tMask, uv + vec2(0., px.y)).r, texture2D(tMask, uv + vec2(0., px.y)).g);
             float mUp2 = max(texture2D(tMask, uv + vec2(0., px.y*2.)).r, texture2D(tMask, uv + vec2(0., px.y*2.)).g);
-            if (mUp < 0.5) col = col * 1.45 + vec3(0.06, 0.07, 0.09);
-            else if (mUp2 < 0.5) col = col * 1.15 + vec3(0.02);
+            if (mUp < 0.5) col = col * 1.28 + col / (max(col.r, max(col.g, col.b)) + 0.001) * 0.03;
+            else if (mUp2 < 0.5) col = col * 1.1;
           }
         } else {
           float n1 = max(texture2D(tMask, uv + vec2(px.x,0.)).r, texture2D(tMask, uv + vec2(px.x,0.)).g);
@@ -119,8 +119,8 @@ export class Pipeline {
         float mist = (sin(wp.x*0.35 + uTime*0.25) * sin(wp.z*0.3 - uTime*0.18) * 0.5 + 0.5) * (1. - smoothstep(0.0, 1.6, wp.y));
         col = mix(col, uMist, mist * uMistAmt * (1. - vf));
         // --- bloom ---
-        vec3 bl = texture2D(tBloom1, uv).rgb * 0.7 + texture2D(tBloom2, uv).rgb * 1.1; // sampled on the low-res grid
-        bl = max(floor(bl * uBloom * 28. + 0.5 + bayer(tp)) / 28., 0.); // fine, dithered steps on the pixel grid
+        vec3 bl = texture2D(tBloom1, uv).rgb * 0.8 + texture2D(tBloom2, uv).rgb * 0.45; // sampled on the low-res grid; tight halos
+        bl = max(floor(bl * uBloom * 28. + 0.5 + bayer(tp) * 0.6) / 28., 0.); bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
         col += bl;
         col *= uExposure;
         col = aces(col);
@@ -134,9 +134,9 @@ export class Pipeline {
         col = mix(col, vec3(0.55,0.02,0.04), uHurt * smoothstep(0.15, 0.7, length(q)) * 0.65);
         col = mix(col, uFlashColor, uFlash);
         col = pow(max(col, 0.), vec3(1./2.2));
-        col = clamp((col - 0.42) * uContrast + 0.42, 0., 1.);
+        col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
-        col += bayer(tp) * uDither / 40.;
+        col += bayer(tp) * uDither * (isChar > 0.5 ? 0. : 0.6) / 40.;
         col = floor(col * 40. + 0.5) / 40.;
         gl_FragColor = vec4(col, 1.);
       }` ,

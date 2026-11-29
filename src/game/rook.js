@@ -15,7 +15,7 @@ function hoodGeo() {
     p.setXYZ(i, x * 1.05, y, z); }
   g.computeVertexNormals(); return g;
 }
-export const ARMOR_TINTS = { base: 0x50586a, ceramic: 0xece4d2, crimson: 0x8e1a28, crimsonD: 0x4a0e16 };
+export const ARMOR_TINTS = { base: 0x50586a, ceramic: 0xece4d2, crimson: 0xa8101e, crimsonD: 0x5a0a12 };
 
 export class RookModel {
   constructor() {
@@ -24,6 +24,7 @@ export class RookModel {
       armor: M(ARMOR_TINTS.base), armorD: M(0x2a2e38), ceramic: M(ARMOR_TINTS.ceramic), crimson: M(ARMOR_TINTS.crimson), crimsonD: M(ARMOR_TINTS.crimsonD),
       cloth: M(0x3a2a2a), face: new THREE.MeshBasicMaterial({ color: 0x030304 }), metal: M(0x6a7482), metalD: M(0x30353f), leather: M(0x3a2a1e),
     };
+    this.mats.crimson.userData.baseEm = [0.16, 0.0, 0.02]; this.mats.crimsonD.userData.baseEm = [0.07, 0.0, 0.01];
     this.allMats = Object.values(this.mats);
     const m = this.mats;
     this.body = new THREE.Group(); this.root.add(this.body);
@@ -173,7 +174,7 @@ export class RookModel {
     if (this.gunCore) { const k = 2.6 + (s.charge || 0) * 4 + (s.heat || 0) * 2; const base = this.gunCore.userData.base || (this.gunCore.userData.base = this.gunCore.color.clone().multiplyScalar(1 / 3)); this.gunCore.color.copy(base).multiplyScalar(k); if (s.overheated) this.gunCore.color.setRGB(3, 0.6, 0.2); }
     this.flash = Math.max(0, this.flash - dt * 8);
     const f = this.flash, inv = s.invuln && !s.dashing ? (Math.sin(s.t * 40) > 0 ? 0.25 : 0) : 0;
-    for (const mm of this.allMats) if (mm.emissive) mm.emissive.setRGB(f * 2.5 + inv, f * 2.2 + inv, f * 2.2 + inv);
+    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 1.2 + inv, b[1] + f * 1.1 + inv, b[2] + f * 1.1 + inv); }
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }

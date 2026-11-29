@@ -35,7 +35,7 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x3a3640, 0x161418, 0x9a8c7c, 0x7a3a1a] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
+    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x9a8a70, 0x2a2420, 0xd8ccb0, 0x6a5a40] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0xc8bea8, 0x8a4a2a];
     const body = this.m(T[0]), dark = this.m(T[1]), plate = this.m(T[2]), rust = this.m(T[3]);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
@@ -109,7 +109,7 @@ export class Enemy {
         const b = new THREE.Group(); r.add(b); this.parts.body = b;
         for (const s of [-1, 1]) bx(b, 0.2, 0.7, 0.22, dark, 0.15 * s, 0.35, 0);
         bx(b, 0.6, 0.6, 0.4, body, 0, 1.0, 0); bx(b, 0.3, 0.3, 0.3, dark, 0, 1.45, 0.02); bx(b, 0.2, 0.04, 0.04, this.eyeMat, 0, 1.46, 0.18).castShadow = false;
-        const sh = new THREE.Group(); sh.position.set(-0.4, 0.95, 0.35); b.add(sh); bx(sh, 0.12, 1.0, 0.75, plate, 0, 0, 0).rotation.y = 0.35; bx(sh, 0.13, 0.5, 0.06, glow(0xff3a4a, 2), 0.02, 0, 0.1).rotation.y = 0.35; this.parts.shield = sh;
+        const sh = new THREE.Group(); sh.position.set(-0.4, 0.95, 0.35); b.add(sh); bx(sh, 0.12, 1.0, 0.75, plate, 0, 0, 0).rotation.y = 0.35; bx(sh, 0.13, 0.5, 0.06, glow(0xff8a2a, 2), 0.02, 0, 0.1).rotation.y = 0.35; this.parts.shield = sh;
         const A = new THREE.Group(); A.position.set(0.38, 1.2, 0); b.add(A); bx(A, 0.14, 0.5, 0.14, body, 0, -0.2, 0); bx(A, 0.08, 0.08, 1.0, this.m(0xb8b0a0), 0, -0.45, 0.4); bx(A, 0.04, 0.1, 0.8, glow(0xff8a2a, 1.6), 0, -0.45, 0.5); this.parts.sword = A;
         break;
       }

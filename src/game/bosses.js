@@ -21,7 +21,15 @@ export class Boss extends Enemy {
       const b = new THREE.Group(); r.add(b); P.body = b;
       // bell: lathe profile
       const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.55 + Math.pow(t, 2.2) * 1.05 + (t > 0.9 ? 0.12 : 0), 3.2 - t * 2.6)); }
-      const bell = mesh(b, new THREE.LatheGeometry(pts, 10), brass, 0, 0, 0); bell.material.side = THREE.DoubleSide;
+      const bellTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const x = c.getContext('2d'); x.fillStyle = '#9a7442'; x.fillRect(0, 0, 64, 32);
+        for (let i = 0; i < 260; i++) { const px = Math.random() * 64 | 0, py = Math.random() * 32 | 0; x.fillStyle = ['#7a5430', '#b08a52', '#5a3a22', '#4a6a5a'][i % 4]; x.fillRect(px, py, 1, 1 + (i % 3)); }
+        for (let i = 0; i < 14; i++) { const px = Math.random() * 64 | 0; x.fillStyle = 'rgba(70,40,20,0.8)'; x.fillRect(px, 0, 1, 6 + Math.random() * 20); x.fillStyle = 'rgba(70,110,90,0.6)'; x.fillRect(px + 1, 4, 1, 4 + Math.random() * 8); }
+        x.fillStyle = '#3a2614'; for (const y of [5, 13, 24]) x.fillRect(0, y, 64, 1); x.fillStyle = '#d8b878'; for (const y of [6, 14, 25]) x.fillRect(0, y, 64, 1);
+        const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(3, 1); return t; })();
+      const bellMat = new THREE.MeshToonMaterial({ color: 0xffffff, map: bellTex, gradientMap: GRAD, side: THREE.DoubleSide }); this.mats.push(bellMat);
+      const bell = mesh(b, new THREE.LatheGeometry(pts, 12), bellMat, 0, 0, 0);
+      for (const [yy, rr] of [[0.75, 1.62], [1.6, 1.25], [2.5, 0.85]]) mesh(b, new THREE.TorusGeometry(rr, 0.06, 4, 16), dark, 0, yy, 0).rotation.x = Math.PI / 2;
+      const clap = mesh(b, new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), dark, 0, 1.4, 0); P.clapper = clap;
       mesh(b, new THREE.CylinderGeometry(0.4, 0.55, 0.5, 10), dark, 0, 3.4, 0); mesh(b, new THREE.TorusGeometry(0.35, 0.08, 4, 10), plate, 0, 3.75, 0).rotation.x = Math.PI / 2;
       mesh(b, new THREE.SphereGeometry(0.42, 10, 8), this.coreMat, 0, 0.75, 0).castShadow = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bx(b, 0.12, 2.2, 0.12, dark, Math.cos(a) * 1.25, 1.6, Math.sin(a) * 1.25).rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
@@ -37,7 +45,7 @@ export class Boss extends Enemy {
       P.tomes = []; for (let i = 0; i < 6; i++) { const t = new THREE.Group(); b.add(t); bx(t, 0.5, 0.7, 0.1, plate, 0, 0, 0); bx(t, 0.36, 0.06, 0.11, glow(0x5ce6ff, 2), 0, 0.1, 0).castShadow = false; P.tomes.push(t); }
       for (let i = 0; i < 5; i++) { const c = bx(b, 0.06, 1.4 + i * 0.2, 0.06, dark, (i - 2) * 0.25, -1.4 - i * 0.05, -0.2); c.rotation.z = (i - 2) * 0.1; }
     } else {
-      this.eyeMat = glow(0xff3a4a, 3); this.coreMat = glow(0xff7a2a, 3);
+      this.eyeMat = glow(0xffb02a, 3); this.coreMat = glow(0xff7a2a, 3);
       const b = new THREE.Group(); r.add(b); P.body = b;
       for (const s of [-1, 1]) { bx(b, 0.45, 1.2, 0.5, dark, 0.35 * s, 0.6, 0); bx(b, 0.5, 0.3, 0.6, plate, 0.35 * s, 0.2, 0.05); }
       bx(b, 1.5, 1.2, 0.9, body, 0, 1.8, 0); bx(b, 1.2, 0.7, 0.1, plate, 0, 1.9, 0.46); bx(b, 0.34, 0.34, 0.06, this.coreMat, 0, 1.75, 0.52).castShadow = false;

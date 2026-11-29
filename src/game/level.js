@@ -32,15 +32,15 @@ export function barrierMaterial() {
   return new THREE.ShaderMaterial({ transparent: true, depthWrite: false, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, uniforms: { uT: { value: 0 } },
     vertexShader: `varying vec2 vUv; void main(){ vUv=uv; gl_Position=projectionMatrix*modelViewMatrix*vec4(position,1.); }`,
     fragmentShader: `uniform float uT; varying vec2 vUv; void main(){ float scan = step(0.5, fract(vUv.y*9. - uT*2.)); float edge = step(0.92, vUv.y) + step(vUv.y, 0.04);
-      float side = step(0.94, vUv.x) + step(vUv.x, 0.06); float a = (0.05 + scan*0.07) * (1.-vUv.y*0.7) + (edge + side)*0.7; gl_FragColor = vec4(vec3(1.3,0.12,0.18)*a, 1.); }` });
+      float side = step(0.94, vUv.x) + step(vUv.x, 0.06); float a = (0.05 + scan*0.07) * (1.-vUv.y*0.7) + (edge + side)*0.45; gl_FragColor = vec4(vec3(1.4,0.45,0.08)*a, 1.); }` });
 }
 function placeProp(game, lv, p, rng) {
   const W = lv.world, pal = lv.pal;
   const special = { shrine: 1, vendor: 1, chest: 1, terminal: 1, dropship: 1, station: 1, npc: 1, dummy: 1 };
   if (special[p.kind]) return placeInteractable(game, lv, p, rng);
-  const pr = makeProp(p.kind, pal, rng); pr.obj.position.set(p.x, 0, p.z); if (!['banner', 'arch', 'statue'].includes(p.kind)) pr.obj.rotation.y = rng.int(0, 3) * Math.PI / 2 + (p.kind === 'crate' ? rng.range(-0.3, 0.3) : 0);
+  const pr = makeProp(p.kind, pal, rng); pr.obj.position.set(p.x, 0, p.z); if (!['banner', 'arch', 'statue', 'wallPipe', 'wallLamp', 'niche', 'relief'].includes(p.kind)) pr.obj.rotation.y = rng.int(0, 3) * Math.PI / 2 + (p.kind === 'crate' ? rng.range(-0.3, 0.3) : 0);
   game.scene.add(pr.obj); lv.props.push(pr.obj);
-  if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0);
+  if (pr.light) { const dz = pr.light.dz || 0, ry = p.rot || 0; game.lights.addStatic(p.x + Math.sin(ry) * dz, pr.light.y, p.z + Math.cos(ry) * dz, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0); }
   if (pr.emit) lv.emitters.push({ ...pr.emit, x: p.x, z: p.z, acc: Math.random() });
   if (pr.sway) lv.sway.push(pr.sway);
   if (pr.spin) (lv.spin ||= []).push(...pr.spin);
@@ -102,7 +102,7 @@ export function buildDropship(g, pal) {
   b(1.6, 0.9, 3.2, hull, 0, 1.0, 0); b(1.2, 0.6, 1.0, dark, 0, 1.2, 1.9); b(0.9, 0.3, 0.6, glow(0x5ce6ff, 1.6), 0, 1.35, 2.1);
   b(4.0, 0.15, 1.2, hull, 0, 1.1, -0.3); b(0.6, 0.6, 1.4, dark, 1.9, 1.0, -0.4); b(0.6, 0.6, 1.4, dark, -1.9, 1.0, -0.4);
   b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), 1.9, 1.0, -1.15); b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), -1.9, 1.0, -1.15);
-  b(1.0, 0.1, 1.6, plate, 0, 1.5, -0.4); b(0.3, 0.6, 0.8, red, 0, 1.8, -1.3); for (const s of [-1, 1]) for (const f of [-1, 1]) b(0.1, 0.6, 0.1, dark, 0.6 * s, 0.3, 1.0 * f);
+  b(1.0, 0.1, 1.6, plate, 0, 1.5, -0.4); b(0.3, 0.6, 0.8, toon(0x8a6a3a), 0, 1.8, -1.3); for (const s of [-1, 1]) for (const f of [-1, 1]) b(0.1, 0.6, 0.1, dark, 0.6 * s, 0.3, 1.0 * f);
   b(1.0, 0.06, 1.2, dark, 0, 0.45, 1.8, 0.4);
 }
 
@@ -115,15 +115,25 @@ function addUnderlay(game, lv, planet, W, H) {
   let mat, y, layer = 1;
   if (planet === 'thessa') {
     y = -0.42; layer = 0;
-    mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}
-      void main(){ vec2 p = floor(vW.xz * 8.) / 8.; // texel-snapped (16 texel/unit) to stay on the pixel grid
+    // land mask + distance-to-shore field (tiles) for foam and depth falloff
+    const Wd = lv.world.w, Hd = lv.world.h, dist = new Float32Array(Wd * Hd).fill(99), q = [];
+    for (let i = 0; i < Wd * Hd; i++) if (lv.world.grid[i] !== 0) { dist[i] = 0; q.push(i); }
+    for (let h = 0; h < q.length; h++) { const i = q[h], x = i % Wd, z = (i / Wd) | 0; for (const [dx, dz] of [[1, 0], [-1, 0], [0, 1], [0, -1]]) { const nx = x + dx, nz = z + dz; if (nx < 0 || nz < 0 || nx >= Wd || nz >= Hd) continue; const j = nz * Wd + nx; if (dist[j] > dist[i] + 1) { dist[j] = dist[i] + 1; q.push(j); } } }
+    const data = new Uint8Array(Wd * Hd * 4); for (let i = 0; i < Wd * Hd; i++) { data[i * 4] = dist[i] === 0 ? 255 : 0; data[i * 4 + 1] = Math.min(255, dist[i] * 32); data[i * 4 + 3] = 255; }
+    const landTex = new THREE.DataTexture(data, Wd, Hd); landTex.magFilter = THREE.LinearFilter; landTex.minFilter = THREE.LinearFilter; landTex.needsUpdate = true;
+    mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 }, uLand: { value: landTex }, uSize: { value: new THREE.Vector2(Wd, Hd) } }, vertexShader: common, fragmentShader: `uniform float uT; uniform sampler2D uLand; uniform vec2 uSize; varying vec3 vW; ${noise}
+      void main(){ vec2 p = floor(vW.xz * 16.) / 16.; // texel-snapped to the 16 texel/unit surface density
+        vec2 luv = p / uSize; vec4 L = texture2D(uLand, luv);
+        float shore = L.g * 255. / 32.; // tiles from land (blurred)
         float c1 = n(p * 0.9 + vec2(uT * 0.25, uT * 0.1)), c2 = n(p * 1.3 - vec2(uT * 0.18, -uT * 0.22));
-        float caustic = smoothstep(0.46, 0.5, abs(c1 - c2) < 0.05 ? 0.5 : 0.) ;
-        float band = step(0.93, fract((c1 + c2) * 3. + uT * 0.15));
-        vec3 deep = vec3(0.004, 0.035, 0.05), teal = vec3(0.02, 0.16, 0.19);
-        vec3 col = mix(deep, teal, n(p * 0.2 + uT * 0.03)) + vec3(0.12, 0.55, 0.6) * band * 0.3;
-        float spark = step(0.9993, h(floor(vW.xz * 8.) + floor(uT * 2.)));
-        gl_FragColor = vec4(col + vec3(0.6,1.4,1.6) * spark, 1.); }` });
+        float band = step(0.955, fract((c1 + c2) * 3. + uT * 0.12));
+        vec3 shallow = vec3(0.03, 0.2, 0.22), deep = vec3(0.0, 0.03, 0.045);
+        vec3 col = mix(shallow, deep, smoothstep(0.3, 5.5, shore)) + vec3(0.1, 0.45, 0.5) * band * (1. - smoothstep(1., 6., shore)) * 0.6;
+        // foam: animated 1px lace where water meets stone
+        float edge = L.r; float foam = step(0.18, edge) * step(edge, 0.62) * step(0.35, n(p * 4. + uT * 0.8));
+        col = mix(col, vec3(0.55, 0.85, 0.85), foam * 0.85);
+        float spark = step(0.9996, h(floor(vW.xz * 8.) + floor(uT * 1.5))) * (1. - smoothstep(0., 4., shore));
+        gl_FragColor = vec4(col + vec3(0.6, 1.3, 1.4) * spark, 1.); }` });
   } else if (planet === 'marrow') {
     y = -7;
     mat = new THREE.ShaderMaterial({ uniforms: { uT: { value: 0 } }, vertexShader: common, fragmentShader: `uniform float uT; varying vec3 vW; ${noise}

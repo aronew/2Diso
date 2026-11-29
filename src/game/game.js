@@ -361,7 +361,8 @@ export class Game {
     this.camLead.x = damp(this.camLead.x, ax, 3, rdt); this.camLead.z = damp(this.camLead.z, az, 3, rdt);
     const tx = pl.pos.x + this.camLead.x + pl.vel.x * 0.08, tz = pl.pos.z + this.camLead.z + pl.vel.z * 0.08;
     this.iso.target.x = damp(this.iso.target.x, tx, 7, rdt); this.iso.target.z = damp(this.iso.target.z, tz, 7, rdt);
-    if (this.boss && !this.boss.dead) { this.iso.target.x = damp(this.iso.target.x, (tx * 2 + this.boss.pos.x) / 3, 4, rdt); this.iso.target.z = damp(this.iso.target.z, (tz * 2 + this.boss.pos.z) / 3, 4, rdt); }
+    if (this.boss && !this.boss.dead) { // frame the duel: midpoint of hero and boss, biased slightly toward screen-down so the boss clears the top HUD
+      const mx = (pl.pos.x + this.boss.pos.x) / 2 + 0.9, mz = (pl.pos.z + this.boss.pos.z) / 2 + 0.9; this.iso.target.x = damp(this.iso.target.x, mx, 4, rdt); this.iso.target.z = damp(this.iso.target.z, mz, 4, rdt); }
     // trauma shake (quadratic), directional bias for weapon kick
     this.trauma = Math.max(0, this.trauma - rdt * 1.8); const s = this.trauma * this.trauma * 0.35;
     const n = this.realTime * 37; this.iso.shake.set((Math.sin(n) + Math.sin(n * 1.7)) * s, (Math.cos(n * 1.3) + Math.sin(n * 0.7)) * s);

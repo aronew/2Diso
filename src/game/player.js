@@ -145,7 +145,7 @@ export class Player {
       const a = a0 + (n > 1 ? (i / (n - 1) - 0.5) * st.spread + (Math.random() - 0.5) * 0.08 : (Math.random() - 0.5) * st.spread);
       const sp = st.speed * (n > 1 ? 0.85 + Math.random() * 0.3 : 1);
       const crit = Math.random() < st.crit + (g.run?.critBonus || 0);
-      g.proj.spawn({ team: 'player', kind: 'bolt', x: m.x, y: m.y, z: m.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, dmg: st.dmg * dmgMul * (crit ? st.critMul : 1), crit, col: crit ? [3.2, 2.6, 1.2] : col, life: st.range * 0.95, len: n > 1 ? 0.35 : 0.7, knock: st.knock, pierce: st.pierce, status: this.rollStatus(st), weapon: this.weapon.kind });
+      g.proj.spawn({ team: 'player', kind: 'bolt', x: m.x, y: m.y, z: m.z, vx: Math.cos(a) * sp, vz: Math.sin(a) * sp, dmg: st.dmg * dmgMul * (crit ? st.critMul : 1), crit, col: crit ? [3.2, 2.6, 1.2] : col, life: st.range * 0.95, len: n > 1 ? 0.45 : 1.0, knock: st.knock, pierce: st.pierce, status: this.rollStatus(st), weapon: this.weapon.kind });
     }
     if (n > 1) { g.fx.smoke(m.x, m.y, m.z, 3, [0.2, 0.18, 0.18], 3, 0.5, 0.6); this.vel.x -= Math.cos(a0) * 3; this.vel.z -= Math.sin(a0) * 3; }
   }

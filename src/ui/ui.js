@@ -262,10 +262,10 @@ export class GameUI {
       const o = pl.loadout[1 - pl.slot]; if (o) f.draw(x, 'TAB ' + WEAPONS[o.kind].name.split(' ')[1], wx + 152, wy + 26, UI.faint, 1, 'right');
     }
     // --- run info (top-right) + minimap
-    if (g.run) { this.drawMap(false); this.panel(W - 96, 102, 88, 26); f.draw(x, Math.floor(g.run.ash) + ' ASH', W - 14, 107, UI.orange, 1, 'right'); f.draw(x, g.run.scrapGained + ' SCRAP', W - 14, 117, UI.ink, 1, 'right');
+    if (g.run) { if (!(g.boss && !g.boss.dead)) this.drawMap(false); const cy0 = g.boss && !g.boss.dead ? 8 : 80; this.panel(W - 96, cy0, 88, 26); f.draw(x, Math.floor(g.run.ash) + ' ASH', W - 14, cy0 + 5, UI.orange, 1, 'right'); f.draw(x, g.run.scrapGained + ' SCRAP', W - 14, cy0 + 15, UI.ink, 1, 'right');
       const fr = g.run.mods.fragments; fr.forEach((fg, i) => { const ex = 10 + i * 9, ey = 54; x.fillStyle = '#000'; x.fillRect(ex - 1, ey - 1, 8, 8); x.fillStyle = ECHOES[fg.echo].col; x.fillRect(ex, ey, 6, 6); if (fg.rarity) { x.fillStyle = '#fff'; x.fillRect(ex + 2, ey + 2, 2, 2); } }); }
     if (g.mode === 'hub') { this.panel(W - 120, 8, 112, 30); f.draw(x, 'SCRAP ' + g.save.scrap, W - 14, 13, UI.ink, 1, 'right'); f.draw(x, 'CORES ' + g.save.cores, W - 14, 24, UI.orange, 1, 'right'); }
-    if (g.mode === 'lab') { this.panel(W - 200, 8, 192, 40); f.draw(x, 'TRAINING DECK', W - 104, 13, UI.orange, 1, 'center'); const dps = g.labDps || 0; f.draw(x, 'DPS ' + Math.round(dps), W - 104, 24, UI.ink, 1, 'center'); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), W - 104, 34, UI.dim, 1, 'center'); }
+    if (g.mode === 'lab') { this.panel(W - 130, 8, 122, 30, UI.panelEdge, 'rgba(6,10,18,0.6)'); f.draw(x, 'TRAINING  DPS ' + Math.round(g.labDps || 0), W - 69, 13, UI.orange, 1, 'center'); f.draw(x, 'INVULN ' + (g.godMode ? 'ON' : 'OFF'), W - 69, 24, UI.dim, 1, 'center'); }
     // --- boss bar
     const b = g.boss; if (b && !b.dead) { const bw = 300, bx0 = (W - bw) / 2; const intro = Math.min(1, this.bossT / 1.2); x.fillStyle = 'rgba(4,6,12,0.72)'; x.fillRect(bx0 - 8, 6, bw + 16, 36);
       f.draw(x, this.bossName, W / 2, 10, UI.ink, 1, 'center'); f.draw(x, this.bossTitle, W / 2, 20, UI.dim, 1, 'center');
@@ -295,17 +295,18 @@ export class GameUI {
     item.mods.forEach((m, i) => f.draw(x, '+ ' + modText(m), px + 6, py + 37 + i * 9, UI.cyan));
     f.draw(x, 'E TAKE (KEPT ON DEATH)', px + 6, py + ph - 10, UI.faint);
   }
+  hudRects() { const g = this.g, r = [[8, 8, 150, 50], [W - 168, H - 44, 160, 36]]; if (g.run) { if (!(g.boss && !g.boss.dead)) r.push([W - 120, 8, 112, 66]); r.push([W - 96, g.boss && !g.boss.dead ? 8 : 80, 88, 26]); } if (g.boss && !g.boss.dead) r.push([W / 2 - 158, 6, 316, 36]); if (g.mode === 'lab') r.push([W - 130, 8, 122, 30]); return r; }
   drawWorldText() {
     const g = this.g, x = this.x; const v = new THREE.Vector3();
-    for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); s.y = Math.max(s.y, g.boss ? 52 : 58); if (s.x > W - 160 && s.y < 140) s.y = 140; if (s.x < 170 && s.y < 64) s.y = 64; const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
+    for (const t of g.texts) { v.set(t.x, t.y, t.z); const s = g.iso.toScreen(v); for (const [rx, ry, rw, rh] of this.hudRects()) if (s.x > rx - 10 && s.x < rx + rw + 10 && s.y > ry - 6 && s.y < ry + rh + 4) s.y = ry + rh + 6; const a = 1 - Math.max(0, (t.t - t.life * 0.6) / (t.life * 0.4)); if (a <= 0) continue;
       x.globalAlpha = a; const sc = t.big || (t.crit && !t.fixed) ? 2 : 1; const pop = t.t < 0.08 && !t.fixed ? 1 : 0; font.draw(x, t.txt + (t.crit && !t.fixed ? '!' : ''), s.x, s.y - pop, t.col, sc + (pop && sc === 1 ? 0 : 0), 'center'); x.globalAlpha = 1; }
     // enemy health pips for damaged enemies
     for (const e of g.enemies) { if (e.dead || e.boss || e.hp >= e.maxHp) continue; v.set(e.pos.x, 1.2 + e.hover + e.radius * 1.2, e.pos.z); const s = g.iso.toScreen(v); const w = Math.round(14 + e.radius * 14); this.bar(Math.round(s.x - w / 2), Math.round(s.y - 6), w, 2, e.hp / e.maxHp, e.elite ? '#ffd36a' : '#ff4a2a', '#200808');
       let sx = Math.round(s.x - w / 2); for (const k of Object.keys(e.status)) { x.fillStyle = { burn: '#ff9a3c', shock: '#5ce6ff', corrode: '#7cf2a0', chill: '#c0f0ff' }[k]; x.fillRect(sx, Math.round(s.y - 11), 3, 3); sx += 4; } }
   }
   drawMap(big) {
-    const g = this.g, x = this.x, run = g.run, d = run.d; const sc = big ? 0.18 * 2.4 : 0.18; const mw = big ? 360 : 150, mh = big ? 260 : 88;
-    const ox = big ? (W - mw) / 2 : W - mw - 8, oy = big ? (H - mh) / 2 : 8; this.panel(ox, oy, mw, mh);
+    const g = this.g, x = this.x, run = g.run, d = run.d; const sc = big ? 0.18 * 2.4 : 0.14; const mw = big ? 360 : 112, mh = big ? 260 : 66;
+    const ox = big ? (W - mw) / 2 : W - mw - 8, oy = big ? (H - mh) / 2 : 8; if (big) this.panel(ox, oy, mw, mh); else this.panel(ox, oy, mw, mh, UI.panelEdge, 'rgba(6,10,18,0.55)');
     const cx = ox + mw / 2 - g.player.pos.x * sc * (big ? 0 : 1) - (big ? d.W * sc / 2 : 0), cy = oy + mh / 2 - g.player.pos.z * sc * (big ? 0 : 1) - (big ? d.H * sc / 2 : 0);
     // iso-rotated map would confuse direction; we draw a screen-aligned diamond projection instead
     const P = (wx, wz) => { const rx = (wx - wz) * 0.7071, rz = (wx + wz) * 0.7071 * 0.5; const px = (g.player.pos.x - g.player.pos.z) * 0.7071, pz = (g.player.pos.x + g.player.pos.z) * 0.7071 * 0.5;

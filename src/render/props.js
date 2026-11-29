@@ -71,9 +71,9 @@ export function makeProp(kind, pal, rng) {
       break;
     }
     case 'cables': {
-      const pts = []; for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(i * 0.35 - 0.9, 0.04, Math.sin(i * 1.3) * 0.3));
-      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 12, 0.05, 4), metalD); t.receiveShadow = true; g.add(t);
-      const t2 = t.clone(); t2.position.z = 0.2; t2.scale.x = -1; g.add(t2); break;
+      const pts = []; for (let i = 0; i < 6; i++) pts.push(new THREE.Vector3(i * 0.3 - 0.75, 0.025, Math.sin(i * 0.9) * 0.15));
+      const t = new THREE.Mesh(new THREE.TubeGeometry(new THREE.CatmullRomCurve3(pts), 10, 0.03, 4), toon(0x4a3a2c)); t.scale.y = 0.6; t.receiveShadow = true; g.add(t);
+      const t2 = new THREE.Mesh(t.geometry, toon(0x2c4a4a)); t2.position.z = 0.12; t2.scale.y = 0.6; g.add(t2); break;
     }
     case 'lamp': {
       g.add(cyl(0.06, 0.08, 2.2, 6, metalD, 0, 1.1, 0)); g.add(box(0.5, 0.06, 0.12, metal, 0.2, 2.2, 0)); g.add(glowOnly(box(0.18, 0.12, 0.18, glow(pal.lightA, 3), 0.4, 2.12, 0)));
@@ -81,7 +81,7 @@ export function makeProp(kind, pal, rng) {
     }
     case 'banner': {
       g.add(box(0.08, 2.6, 0.08, metalD, -0.5, 1.3, 0)); g.add(box(0.08, 2.6, 0.08, metalD, 0.5, 1.3, 0)); g.add(box(1.1, 0.08, 0.08, metal, 0, 2.55, 0));
-      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.7, 1, 6), toon(0x7a1a24, { side: THREE.DoubleSide })); cloth.position.set(0, 1.65, 0); cloth.castShadow = true; g.add(cloth);
+      const cloth = new THREE.Mesh(new THREE.PlaneGeometry(0.9, 1.7, 1, 6), toon(0x2c4a52, { side: THREE.DoubleSide })); cloth.position.set(0, 1.65, 0); cloth.castShadow = true; g.add(cloth);
       g.add(glowOnly(box(0.3, 0.3, 0.02, glow(0xff9a3c, 1.4), 0, 1.9, 0.02))).rotation.z = Math.PI / 4;
       out.sway = cloth; out.block = 1; break;
     }
@@ -104,6 +104,21 @@ export function makeProp(kind, pal, rng) {
       for (let i = 0; i < rng.int(2, 4); i++) { const r = rng.range(0.35, 0.7); const d = new THREE.Mesh(new THREE.SphereGeometry(r, 7, 4, 0, Math.PI * 2, 0, Math.PI / 2), i ? sm : sd); d.scale.y = rng.range(0.25, 0.45); d.position.set(rng.range(-0.4, 0.4), 0, rng.range(-0.4, 0.4)); d.receiveShadow = true; d.castShadow = true; g.add(d); }
       break;
     }
+    // ---------- wall-mounted dressing (object faces +z, back pressed to z=0) ----------
+    case 'wallPipe': { for (const [yy, rr, m] of [[1.55, 0.12, metal], [1.25, 0.08, metalL]]) { const pp = cyl(rr, rr, 3, 6, m, 0, yy, 0.18); pp.rotation.z = Math.PI / 2; g.add(pp); }
+      for (const xx of [-1.2, 0, 1.2]) g.add(box(0.12, 0.5, 0.25, metalD, xx, 1.4, 0.1)); g.add(box(0.2, 0.2, 0.2, metalD, 0.6, 1.55, 0.2)); g.add(glowOnly(box(0.06, 0.06, 0.04, glow(pal.accent, 2.4), 0.6, 1.55, 0.31))); break; }
+    case 'wallLamp': { g.add(box(0.3, 0.4, 0.12, metalD, 0, 1.7, 0.06)); g.add(box(0.36, 0.06, 0.3, metal, 0, 1.92, 0.15)); g.add(glowOnly(box(0.22, 0.16, 0.06, glow(pal.lightA, 3), 0, 1.72, 0.14)));
+      out.light = { y: 1.8, color: pal.lightA, intensity: 1.5, dist: 4.5, flicker: 0.12, dz: 0.5 }; break; }
+    case 'niche': { g.add(box(1.0, 1.9, 0.1, stoneD, 0, 0.95, 0.04)); g.add(box(1.15, 0.18, 0.3, stoneL, 0, 1.95, 0.12)); g.add(box(1.15, 0.2, 0.32, stoneL, 0, 0.1, 0.14));
+      const st = cyl(0.12, 0.2, 0.8, 6, stone, 0, 0.6, 0.15); g.add(st); g.add(new THREE.Mesh(new THREE.ConeGeometry(0.17, 0.35, 6), stoneL)).position.set(0, 1.15, 0.15);
+      g.add(glowOnly(box(0.08, 0.1, 0.08, glow(0xffb060, 3), -0.35, 0.3, 0.25))); out.light = { y: 0.6, color: 0xffb060, intensity: 0.7, dist: 2.4, flicker: 0.4, dz: 0.5 }; break; }
+    case 'relief': { g.add(box(1.6, 1.4, 0.08, stoneD, 0, 1.2, 0.03)); for (let i = 0; i < 5; i++) g.add(box(0.12, 0.6 + (i % 2) * 0.4, 0.04, stoneL, -0.6 + i * 0.3, 1.2, 0.09));
+      g.add(glowOnly(box(1.3, 0.05, 0.03, glow(pal.accent, 2.2), 0, 0.68, 0.09))); g.add(glowOnly(box(0.3, 0.3, 0.03, glow(pal.accent, 1.6), 0, 1.65, 0.09))).rotation.z = Math.PI / 4; break; }
+    // ---------- biome scatter ----------
+    case 'coral': { const cols = [0x2a8a8a, 0x3a6a8a, 0x6a4a8a]; for (let i = 0; i < rng.int(4, 7); i++) { const h = rng.range(0.2, 0.7); const c = cyl(0.05, 0.08, h, 5, toon(rng.pick(cols)), rng.range(-0.4, 0.4), h / 2, rng.range(-0.4, 0.4)); c.rotation.set(rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)); g.add(c);
+        if (rng.chance(0.5)) g.add(glowOnly(new THREE.Mesh(new THREE.OctahedronGeometry(0.05, 0), glow(0x5ce6ff, 2.4)))).position.set(c.position.x, h, c.position.z); } break; }
+    case 'slag': { for (let i = 0; i < rng.int(3, 5); i++) { const r2 = rng.range(0.15, 0.35); const l = new THREE.Mesh(new THREE.DodecahedronGeometry(r2, 0), toon(0x1a1618)); l.position.set(rng.range(-0.4, 0.4), r2 * 0.5, rng.range(-0.4, 0.4)); l.scale.y = 0.6; l.castShadow = true; g.add(l); }
+      g.add(glowOnly(box(0.5, 0.02, 0.06, glow(0xff6a1a, 2.6), 0, 0.03, 0))).rotation.y = rng.range(0, 3); out.light = { y: 0.3, color: 0xff6a1a, intensity: 0.6, dist: 2, flicker: 0.3 }; break; }
     // ---------- ship interior kit (The Last Ember) ----------
     case 'holotable': {
       g.add(cyl(1.1, 1.2, 0.7, 10, metalD, 0, 0.35, 0)); g.add(cyl(1.15, 1.15, 0.08, 10, metalL, 0, 0.72, 0)); g.add(glowOnly(cyl(0.95, 0.95, 0.03, 10, glow(0x5ce6ff, 0.9), 0, 0.77, 0)));
@@ -111,7 +126,7 @@ export function makeProp(kind, pal, rng) {
       const ring = new THREE.Mesh(new THREE.TorusGeometry(0.62, 0.015, 4, 24), glow(0xff9a3c, 2)); ring.position.y = 1.5; ring.rotation.x = 1.2; g.add(ring);
       out.spin = [holo, ring]; out.light = { y: 1.6, color: 0x5ce6ff, intensity: 2.4, dist: 6 }; out.block = 1; break;
     }
-    case 'chair': { g.add(box(0.5, 0.1, 0.5, metal, 0, 0.45, 0)); g.add(box(0.5, 0.6, 0.08, toon(0x6a1a24), 0, 0.8, -0.22)); g.add(cyl(0.05, 0.05, 0.4, 6, metalD, 0, 0.2, 0)); break; }
+    case 'chair': { g.add(box(0.5, 0.1, 0.5, metal, 0, 0.45, 0)); g.add(box(0.5, 0.6, 0.08, toon(0x6a5032), 0, 0.8, -0.22)); g.add(cyl(0.05, 0.05, 0.4, 6, metalD, 0, 0.2, 0)); break; }
     case 'table': { g.add(box(1.4, 0.08, 0.8, toon(0x4a3a2c), 0, 0.7, 0)); for (const sx of [-0.6, 0.6]) for (const sz of [-0.3, 0.3]) g.add(box(0.07, 0.7, 0.07, metalD, sx, 0.35, sz));
       g.add(box(0.14, 0.12, 0.14, toon(0xd8d0c0), -0.3, 0.8, 0.1)); g.add(box(0.12, 0.1, 0.12, toon(0x8a6a3a), 0.35, 0.79, -0.1)); g.add(glowOnly(box(0.06, 0.12, 0.06, glow(0xffb060, 3), 0.05, 0.82, 0)));
       out.light = { y: 1.0, color: 0xffb060, intensity: 0.8, dist: 2.5, flicker: 0.3 }; out.block = 1; break; }
@@ -121,7 +136,7 @@ export function makeProp(kind, pal, rng) {
       out.scan = glowOnly(box(0.9, 0.04, 0.08, glow(0x7cf2a0, 3), 0, 1.0, 0)); g.add(out.scan); g.add(box(0.8, 0.12, 1.8, toon(0xc8d0d4), 0, 0.36, 0));
       out.light = { y: 1.2, color: 0x7cf2a0, intensity: 1.4, dist: 4 }; out.block = 1; break; }
     case 'locker': { for (let i = 0; i < 3; i++) { g.add(box(0.42, 1.7, 0.45, toon(i === 1 ? 0x3a4a5a : 0x34404e), -0.44 + i * 0.44, 0.85, 0)); g.add(box(0.06, 0.12, 0.02, metalL, -0.34 + i * 0.44, 0.95, 0.23)); } out.block = 1; break; }
-    case 'bunk': { for (const y of [0.35, 1.25]) { g.add(box(0.9, 0.1, 1.9, metalD, 0, y, 0)); g.add(box(0.85, 0.1, 1.8, toon(y > 1 ? 0x5a3a3a : 0x3a4a3a), 0, y + 0.1, 0)); } for (const sx of [-0.42, 0.42]) for (const sz of [-0.9, 0.9]) g.add(box(0.06, 1.5, 0.06, metal, sx, 0.75, sz)); out.block = 1; break; }
+    case 'bunk': { for (const y of [0.35, 1.25]) { g.add(box(0.9, 0.1, 1.9, metalD, 0, y, 0)); g.add(box(0.85, 0.1, 1.8, toon(y > 1 ? 0x5a4a32 : 0x3a4a3a), 0, y + 0.1, 0)); } for (const sx of [-0.42, 0.42]) for (const sz of [-0.9, 0.9]) g.add(box(0.06, 1.5, 0.06, metal, sx, 0.75, sz)); out.block = 1; break; }
     case 'anvil': { g.add(box(0.5, 0.4, 0.5, metalD, 0, 0.2, 0)); g.add(box(0.9, 0.25, 0.4, metal, 0, 0.52, 0)); g.add(box(0.3, 0.15, 0.3, metal, 0.5, 0.58, 0)); g.add(box(0.06, 0.06, 0.5, toon(0x5a3a1a), -0.2, 0.7, 0.1)).rotation.y = 0.5; out.block = 1; break; }
     case 'furnace': { g.add(box(1.4, 1.6, 1.0, stoneD, 0, 0.8, 0)); g.add(box(1.5, 0.2, 1.1, metal, 0, 1.7, 0)); g.add(box(0.4, 1.0, 0.4, metalD, 0.35, 2.2, -0.2)); g.add(glowOnly(box(0.8, 0.5, 0.05, glow(0xff7a2a, 3.2), 0, 0.6, 0.5)));
       out.light = { y: 0.8, color: 0xff7a2a, intensity: 3.2, dist: 6, flicker: 0.25 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break; }
@@ -134,8 +149,8 @@ export function makeProp(kind, pal, rng) {
     case 'skeleton': { // dead colonist remains with emergency beacon
       const bone = toon(0xb8b0a0);
       g.add(box(0.5, 0.12, 0.25, bone, 0, 0.06, 0)); g.add(box(0.18, 0.16, 0.18, bone, 0.35, 0.08, 0.05)); g.add(box(0.5, 0.06, 0.06, bone, -0.3, 0.03, 0.2)).rotation.y = 0.4;
-      g.add(box(0.2, 0.1, 0.14, metalD, -0.1, 0.05, -0.3)); g.add(glowOnly(box(0.06, 0.04, 0.06, glow(0xff3a4a, 3), -0.1, 0.12, -0.3)));
-      out.light = { y: 0.3, color: 0xff3a4a, intensity: 0.5, dist: 1.6, flicker: 0.9 }; out.lore = true; break;
+      g.add(box(0.2, 0.1, 0.14, metalD, -0.1, 0.05, -0.3)); g.add(glowOnly(box(0.06, 0.04, 0.06, glow(0xffb02a, 3), -0.1, 0.12, -0.3)));
+      out.light = { y: 0.3, color: 0xffb02a, intensity: 0.5, dist: 1.6, flicker: 0.9 }; out.lore = true; break;
     }
   }
   return out;
