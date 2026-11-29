@@ -1,0 +1,183 @@
+import * as THREE from 'three';
+import { World, T } from './world.js';
+import { makeProp } from '../render/props.js';
+import { glow, toon } from '../render/materials.js';
+import { RNG } from '../core/rng.js';
+import { PAL } from '../data/palettes.js';
+// Builds playable spaces: procedural dungeons, The Last Ember hub, and the training deck.
+
+export function buildDungeonLevel(game, d) {
+  const pal = PAL[d.planet]; const W = new World(d.W, d.H, pal, d.genSeed % 1000);
+  W.grid.set(d.grid); W.tag.set(d.tag);
+  const lv = { world: W, pal, props: [], interact: [], emitters: [], sway: [], barriers: new Map(), kind: 'dungeon', dungeon: d };
+  W.build({ wallVar: true });
+  const rng = new RNG(d.genSeed);
+  for (const p of d.props) placeProp(game, lv, p, rng);
+  // barrier meshes on doors (shown when a room locks)
+  const bm = glow(0xff3a4a, 2.2, { transparent: true, opacity: 0.75, additive: true, side: THREE.DoubleSide });
+  for (const b of d.bridges) for (const [x, z, rid] of b.doors) {
+    const m = new THREE.Mesh(new THREE.BoxGeometry(1, 1.6, 1), bm); m.position.set(x + 0.5, 0.8, z + 0.5); m.visible = false; m.layers.set(1); game.scene.add(m);
+    if (!lv.barriers.has(rid)) lv.barriers.set(rid, []); lv.barriers.get(rid).push({ x, z, mesh: m });
+  }
+  lv.barrierMat = bm;
+  // a few scattered landmark obelisks floating in the void for depth/parallax
+  addVoidDressing(game, lv, rng, d.W, d.H);
+  return lv;
+}
+
+function placeProp(game, lv, p, rng) {
+  const W = lv.world, pal = lv.pal;
+  const special = { shrine: 1, vendor: 1, chest: 1, terminal: 1, dropship: 1, station: 1, npc: 1, dummy: 1 };
+  if (special[p.kind]) return placeInteractable(game, lv, p, rng);
+  const pr = makeProp(p.kind, pal, rng); pr.obj.position.set(p.x, 0, p.z); if (!['banner', 'arch', 'statue'].includes(p.kind)) pr.obj.rotation.y = rng.int(0, 3) * Math.PI / 2 + (p.kind === 'crate' ? rng.range(-0.3, 0.3) : 0);
+  game.scene.add(pr.obj); lv.props.push(pr.obj);
+  if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0);
+  if (pr.emit) lv.emitters.push({ ...pr.emit, x: p.x, z: p.z, acc: Math.random() });
+  if (pr.sway) lv.sway.push(pr.sway);
+  if (pr.explosive) lv.interact.push({ kind: 'barrel', x: p.x, z: p.z, obj: pr.obj, hp: 20, passive: true });
+}
+
+function npcModel(colors) {
+  const g = new THREE.Group(); const m = (c) => toon(c);
+  const b = (w, h, d, mat, x, y, z) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat); o.position.set(x, y, z); o.castShadow = true; g.add(o); return o; };
+  for (const s of [-1, 1]) b(0.13, 0.6, 0.15, m(colors.legs), 0.1 * s, 0.3, 0);
+  b(0.36, 0.46, 0.24, m(colors.body), 0, 0.85, 0); b(0.38, 0.12, 0.26, m(colors.trim), 0, 0.66, 0);
+  for (const s of [-1, 1]) { const a = b(0.1, 0.42, 0.11, m(colors.body), 0.24 * s, 0.82, 0); a.rotation.z = 0.12 * s; }
+  b(0.2, 0.22, 0.2, m(colors.skin), 0, 1.22, 0);
+  if (colors.hair) b(0.22, 0.08, 0.22, m(colors.hair), 0, 1.36, -0.01);
+  if (colors.hat) b(0.3, 0.06, 0.3, m(colors.hat), 0, 1.36, 0);
+  if (colors.visor) b(0.16, 0.04, 0.02, glow(colors.visor, 2.5), 0, 1.24, 0.11).castShadow = false;
+  if (colors.apron) b(0.3, 0.4, 0.02, m(colors.apron), 0, 0.75, 0.13);
+  return g;
+}
+export const NPCS = {
+  venn: { name: 'Captain Oda Venn', role: 'Bridge', colors: { legs: 0x22262e, body: 0x2c3e5a, trim: 0xc8a24a, skin: 0xb07a5a, hair: 0xd8d8d8 } },
+  hollis: { name: 'Hollis', role: 'Forge', colors: { legs: 0x2a2018, body: 0x4a3a2a, trim: 0x8a6a3a, skin: 0x8a5a3a, hair: 0x1a1210, apron: 0x3a2418 } },
+  juno: { name: 'JUNO-7', role: 'Engineering', colors: { legs: 0x3a4250, body: 0x6a7a8a, trim: 0xd9822b, skin: 0x8a9aaa, visor: 0x5ce6ff } },
+  iru: { name: 'Dr. Sabe Iru', role: 'Medbay', colors: { legs: 0x2a3036, body: 0xc8d0d4, trim: 0x5ce6ff, skin: 0xd0a080, hair: 0x2a1a3a } },
+  pell: { name: 'Pell', role: 'Quartermaster', colors: { legs: 0x2a2a22, body: 0x5a5a3a, trim: 0x8a2a2a, skin: 0xc09070, hat: 0x3a3a2a } },
+  wren: { name: 'Wren', role: 'Survivor', colors: { legs: 0x2a2a3a, body: 0x6a3a4a, trim: 0xd8a0a0, skin: 0xe0b090, hair: 0xb04a2a } },
+  tallow: { name: 'Old Tallow', role: 'Survivor', colors: { legs: 0x22201a, body: 0x3a4a3a, trim: 0x6a7a5a, skin: 0x9a7050, hair: 0xe8e8e0 } },
+  ksi: { name: 'Ksi', role: 'Survivor', colors: { legs: 0x1a2a2a, body: 0x2a5a5a, trim: 0x9dffe6, skin: 0x6a5040, hair: 0x0a0a0a } },
+};
+
+function placeInteractable(game, lv, p, rng) {
+  const g = new THREE.Group(); g.position.set(p.x, 0, p.z); game.scene.add(g); lv.props.push(g);
+  const it = { ...p, obj: g, used: false };
+  const acc = lv.pal.accent;
+  const box = (w, h, d, m, x = 0, y = 0, z = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+  switch (p.kind) {
+    case 'shrine': { box(1.2, 0.3, 1.2, toon(lv.pal.wall[3]), 0, 0.15, 0); box(0.6, 1.1, 0.6, toon(lv.pal.wall[4]), 0, 0.85, 0); it.gem = new THREE.Mesh(new THREE.OctahedronGeometry(0.28, 0), glow(0x7cf2a0, 3)); it.gem.position.y = 1.8; g.add(it.gem);
+      game.lights.addStatic(p.x, 1.8, p.z, 0x7cf2a0, 2.5, 6); it.label = 'Ember Shrine: restore 40% HP'; break; }
+    case 'vendor': { const npc = npcModel(NPCS.pell.colors); g.add(npc); box(1.6, 0.8, 0.6, toon(0x3a2e24), 0, 0.4, 0.8); box(1.7, 0.08, 0.7, toon(0x5a4632), 0, 0.82, 0.8); box(0.3, 0.3, 0.3, glow(0xffd36a, 1.5), -0.4, 1.0, 0.8);
+      game.lights.addStatic(p.x, 2, p.z + 0.8, 0xffb060, 2.2, 5, 0.1); it.label = 'Pell\'s Drop-Cache: trade Ash'; break; }
+    case 'chest': { const c = toon(p.rare ? 0x5a3a6a : 0x3a4a5a); box(1.0, 0.55, 0.65, c, 0, 0.28, 0); it.lid = box(1.04, 0.16, 0.7, toon(0x2a2e36), 0, 0.62, 0); it.glowM = glow(p.rare ? 0xb48cff : 0xffd36a, 2.5); box(0.7, 0.06, 0.02, it.glowM, 0, 0.4, 0.34);
+      game.lights.addStatic(p.x, 0.8, p.z, p.rare ? 0xb48cff : 0xffd36a, 1.6, 3.5); it.label = p.rare ? 'Sealed Relic Cache' : 'Salvage Cache'; break; }
+    case 'terminal': { const pr = makeProp('console', lv.pal, rng); g.add(pr.obj); game.lights.addStatic(p.x, 1.2, p.z, acc, 1.5, 4, 0.2); it.label = 'Colony Terminal: recover memory'; break; }
+    case 'dropship': { buildDropship(g, lv.pal); game.lights.addStatic(p.x, 2.5, p.z, 0xffb060, 2, 7); it.label = p.label || 'Dropship: return to The Last Ember'; break; }
+    case 'station': { const pr = makeProp(p.model || 'console', lv.pal, rng); g.add(pr.obj); if (pr.light) game.lights.addStatic(p.x, pr.light.y, p.z, pr.light.color, pr.light.intensity, pr.light.dist, pr.light.flicker || 0); it.label = p.label; break; }
+    case 'npc': { const npc = npcModel(NPCS[p.npc].colors); g.add(npc); it.npcModel = npc; it.label = NPCS[p.npc].name + ' - ' + NPCS[p.npc].role; g.rotation.y = p.rot || 0; break; }
+    case 'dummy': { const mat = toon(0x8a7a5a); box(0.1, 1.0, 0.1, toon(0x3a2a1a), 0, 0.5, 0); box(0.5, 0.6, 0.3, mat, 0, 1.1, 0); box(0.3, 0.3, 0.3, mat, 0, 1.55, 0); box(0.9, 0.1, 0.1, toon(0x3a2a1a), 0, 1.2, 0); it.label = 'Training Dummy'; it.passive = true; break; }
+  }
+  if (p.block !== false && p.kind !== 'dummy') lv.world.set(Math.floor(p.x), Math.floor(p.z), T.LOW);
+  lv.interact.push(it); return it;
+}
+
+export function buildDropship(g, pal) {
+  const hull = toon(0x5a6270), dark = toon(0x242a34), plate = toon(0xc8c0b0), red = toon(0x8a1f2b);
+  const b = (w, h, d, m, x, y, z, rx = 0) => { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.rotation.x = rx; o.castShadow = true; o.receiveShadow = true; g.add(o); return o; };
+  b(1.6, 0.9, 3.2, hull, 0, 1.0, 0); b(1.2, 0.6, 1.0, dark, 0, 1.2, 1.9); b(0.9, 0.3, 0.6, glow(0x5ce6ff, 1.6), 0, 1.35, 2.1);
+  b(4.0, 0.15, 1.2, hull, 0, 1.1, -0.3); b(0.6, 0.6, 1.4, dark, 1.9, 1.0, -0.4); b(0.6, 0.6, 1.4, dark, -1.9, 1.0, -0.4);
+  b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), 1.9, 1.0, -1.15); b(0.5, 0.5, 0.2, glow(0xff8a2a, 3), -1.9, 1.0, -1.15);
+  b(1.0, 0.1, 1.6, plate, 0, 1.5, -0.4); b(0.3, 0.6, 0.8, red, 0, 1.8, -1.3); for (const s of [-1, 1]) for (const f of [-1, 1]) b(0.1, 0.6, 0.1, dark, 0.6 * s, 0.3, 1.0 * f);
+  b(1.0, 0.06, 1.2, dark, 0, 0.45, 1.8, 0.4);
+}
+
+function addVoidDressing(game, lv, rng, W, H) {
+  const pal = lv.pal; const stone = toon(pal.wall[2]), stoneL = toon(pal.wall[3]);
+  for (let i = 0; i < 26; i++) {
+    const x = rng.range(-10, W + 10), z = rng.range(-10, H + 10); const tx = Math.floor(x), tz = Math.floor(z);
+    if (lv.world.get(tx, tz) !== 0) continue; let near = false; for (let dz = -4; dz <= 4 && !near; dz++) for (let dx = -4; dx <= 4 && !near; dx++) if (lv.world.get(tx + dx, tz + dz) !== 0) near = true; if (near) continue;
+    const g = new THREE.Group(); const s = rng.range(0.8, 2.6); const y = rng.range(-6, -2.5);
+    const rock = new THREE.Mesh(new THREE.ConeGeometry(s, s * 2.2, 5), stone); rock.rotation.x = Math.PI; rock.position.y = -s; rock.castShadow = false; g.add(rock);
+    const top = new THREE.Mesh(new THREE.CylinderGeometry(s, s * 0.95, 0.3, 5), stoneL); g.add(top);
+    if (rng.chance(0.4)) { const ob = new THREE.Mesh(new THREE.BoxGeometry(0.4 * s, 2 * s, 0.4 * s), stoneL); ob.position.y = s; g.add(ob); const gl = new THREE.Mesh(new THREE.BoxGeometry(0.42 * s, 0.12, 0.42 * s), glow(pal.accent, 2)); gl.position.y = s * 1.2; g.add(gl); }
+    g.position.set(x, y, z); g.rotation.y = rng.range(0, 6); game.scene.add(g); lv.props.push(g); lv.floaters = lv.floaters || []; lv.floaters.push({ g, y, ph: rng.range(0, 6) });
+  }
+}
+
+// ---------------- THE LAST EMBER (hub) ----------------
+export const HUB_STATIONS = {
+  bridge: { label: 'Bridge: Star Chart & Missions', model: 'console' }, hangar: { label: 'Hangar: Deploy Dropship' }, forge: { label: 'Forge: Weapons & Upgrades', model: 'brazier' },
+  engineering: { label: 'Engineering: Reactor & Ship', model: 'pipes' }, medbay: { label: 'Medbay: Ash Core Analysis', model: 'console' }, training: { label: 'Training Deck: Combat Lab', model: 'console' },
+  armory: { label: 'Armory: Loadout', model: 'console' }, quarters: { label: 'Crew Log & Quests', model: 'console' },
+};
+export function buildHubLevel(game, save) {
+  const pal = PAL.hub; const Wd = 64, Hd = 46; const W = new World(Wd, Hd, pal, 77);
+  const rect = (x0, z0, w, h) => { for (let z = z0; z < z0 + h; z++) for (let x = x0; x < x0 + w; x++) W.set(x, z, (x === x0 || z === z0 || x === x0 + w - 1 || z === z0 + h - 1) ? T.WALL : T.FLOOR); };
+  const open = (x0, z0, w, h, t = T.FLOOR) => { for (let z = z0; z < z0 + h; z++) for (let x = x0; x < x0 + w; x++) W.set(x, z, t); };
+  rect(20, 1, 24, 10); // bridge
+  rect(21, 11, 22, 15); // atrium / mess
+  rect(2, 12, 18, 12); // forge & armory
+  rect(44, 12, 18, 12); // engineering
+  rect(2, 26, 18, 12); // medbay
+  rect(44, 26, 18, 12); // crew quarters
+  rect(20, 27, 24, 17); // hangar
+  // connections
+  open(30, 9, 4, 4); open(18, 16, 5, 3); open(41, 16, 5, 3); open(30, 24, 4, 5); open(10, 22, 3, 6); open(52, 22, 3, 6); open(18, 31, 4, 3); open(42, 31, 4, 3);
+  // hangar launch bay: open to void on the front edge (dropship pad)
+  open(25, 43, 14, 1, T.VOID); for (let x = 25; x < 39; x++) W.set(x, 42, T.FLOOR);
+  // viewport windows in the bridge (void inside walls) so the planet below is visible
+  open(23, 2, 4, 2, T.VOID); open(37, 2, 4, 2, T.VOID);
+  // grate floor variety
+  for (let z = 0; z < Hd; z++) for (let x = 0; x < Wd; x++) W.tag[z * Wd + x] = ((x >> 2) + (z >> 2)) % 3 === 0 ? 1 : 0;
+  // mess tables (low)
+  for (const [x, z] of [[25, 16], [25, 20], [37, 16], [37, 20]]) { W.set(x, z, T.LOW); W.set(x + 1, z, T.LOW); }
+  const lv = { world: W, pal, props: [], interact: [], emitters: [], sway: [], barriers: new Map(), kind: 'hub' };
+  W.build({ plate: true });
+  const rng = new RNG(77);
+  const S = (key, x, z, extra = {}) => placeProp(game, lv, { kind: 'station', station: key, label: HUB_STATIONS[key].label, model: HUB_STATIONS[key].model, x, z, ...extra }, rng);
+  S('bridge', 32, 4.5); S('forge', 6.5, 15.5); S('armory', 13.5, 15.5); S('engineering', 52.5, 15.5); S('medbay', 7.5, 30.5); S('quarters', 52.5, 30.5); S('training', 15.5, 34.5);
+  placeProp(game, lv, { kind: 'dropship', station: 'hangar', label: HUB_STATIONS.hangar.label, x: 32, z: 37 }, rng);
+  const N = (npc, x, z, rot = 0) => placeProp(game, lv, { kind: 'npc', npc, x, z, rot }, rng);
+  N('venn', 29.5, 5.5, 0.3); N('hollis', 8.5, 17.5, 0.6); N('juno', 50.5, 17.5, -0.6); N('iru', 10.5, 31.5, 0.4); N('pell', 26.5, 34.5, 0.8);
+  // rescued crew appear in the mess as the game progresses (unlocks reflected in hub)
+  const crewSpots = { wren: [27.5, 18.5, 1.2], tallow: [36.5, 18.5, -1.2], ksi: [31.5, 22.5, 3] };
+  for (const c of save.crew) if (crewSpots[c]) N(c, ...crewSpots[c]);
+  // decor
+  const P = (kind, x, z) => placeProp(game, lv, { kind, x, z }, rng);
+  for (const [x, z] of [[21.5, 2.5], [42.5, 2.5], [22.5, 9.5], [41.5, 9.5]]) P('lamp', x, z);
+  P('console', 26.5, 7.5); P('console', 37.5, 7.5); P('crate', 22.5, 41.5); P('crate', 23.5, 40.5); P('barrel', 41.5, 41.5); P('crate', 41.5, 29.5); P('barrel', 22.5, 29.5);
+  P('pipes', 46.5, 13.5); P('pipes', 59.5, 13.5); P('vent', 55.5, 20.5); P('brazier', 3.5, 13.5); P('crate', 17.5, 22.5); P('banner', 32, 12.5);
+  P('lamp', 3.5, 36.5); P('console', 4.5, 27.5); P('crate', 60.5, 36.5); P('plant', 46.5, 36.5); P('lamp', 60.5, 27.5);
+  // reactor core in engineering — scales with reactor upgrades
+  const core = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 8), glow(0xff8a2a, 1.6 + save.reactor * 0.7)); core.position.set(56.5, 1.2, 18.5); game.scene.add(core); lv.props.push(core); W.set(56, 18, T.LOW); W.set(57, 18, T.LOW); W.set(56, 19, T.LOW); W.set(57, 19, T.LOW);
+  for (let i = 0; i < 3; i++) { const ring = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.08, 4, 16), toon(0x6a7a8a)); ring.rotation.x = Math.PI / 2; ring.position.set(56.5, 0.4 + i * 0.8, 18.5); game.scene.add(ring); lv.props.push(ring); }
+  game.lights.addStatic(56.5, 1.5, 18.5, 0xff8a2a, 3 + save.reactor, 8, 0.08); lv.reactor = core;
+  // ambient ship lights
+  for (const [x, z, c] of [[32, 18, 0xffb878], [11, 18, 0xff9a5a], [53, 18, 0x5ce6ff], [11, 32, 0x9ae8ff], [53, 32, 0xb8a0ff], [32, 34, 0xffd0a0], [32, 6, 0x5ce6ff]]) game.lights.addStatic(x, 2.6, z, c, 1.6, 10);
+  lv.spawn = { x: 32, z: 30 };
+  lv.planetView = true;
+  return lv;
+}
+
+// ---------------- TRAINING DECK ----------------
+export function buildLabLevel(game) {
+  const pal = PAL.hub; const W = new World(30, 26, { ...pal, accent: 0xff9a3c }, 31);
+  for (let z = 1; z < 25; z++) for (let x = 1; x < 29; x++) W.set(x, z, (x === 1 || z === 1 || x === 28 || z === 24) ? T.WALL : T.FLOOR);
+  for (const [x, z] of [[8, 8], [9, 8], [20, 8], [20, 9], [8, 17], [21, 17], [22, 17]]) W.set(x, z, T.LOW);
+  for (let z = 11; z < 15; z++) for (let x = 13; x < 17; x++) W.set(x, z, T.VOID); // central pit for knockback testing
+  for (let z = 0; z < 26; z++) for (let x = 0; x < 30; x++) W.tag[z * 30 + x] = (x + z) % 7 === 0 ? 1 : 0;
+  const lv = { world: W, pal: W.pal, props: [], interact: [], emitters: [], sway: [], barriers: new Map(), kind: 'lab' };
+  W.build({ plate: true }); const rng = new RNG(31);
+  const P = (kind, x, z) => placeProp(game, lv, { kind, x, z }, rng);
+  for (const [x, z] of [[2.5, 2.5], [27.5, 2.5], [2.5, 22.5]]) P('lamp', x, z);
+  P('pillar', 6.5, 2.5); P('pillar', 12.5, 2.5); P('pillar', 18.5, 2.5); P('pillar', 24.5, 2.5);
+  placeProp(game, lv, { kind: 'station', station: 'labSpawner', label: 'Simulation Console: spawn enemies', model: 'console', x: 4.5, z: 4.5 }, rng);
+  placeProp(game, lv, { kind: 'station', station: 'labExit', label: 'Exit to The Last Ember', model: 'console', x: 25.5, z: 21.5 }, rng);
+  placeProp(game, lv, { kind: 'station', station: 'labWeapon', label: 'Weapon Rack: swap weapon archetype', model: 'console', x: 4.5, z: 21.5 }, rng);
+  for (const [x, z] of [[18.5, 5.5], [21.5, 5.5], [24.5, 5.5]]) placeProp(game, lv, { kind: 'dummy', x, z }, rng);
+  for (const [x, z, c] of [[8, 6, 0xff9a3c], [22, 6, 0x5ce6ff], [8, 20, 0x5ce6ff], [22, 20, 0xff9a3c], [15, 13, 0xffffff]]) game.lights.addStatic(x, 2.6, z, c, 1.6, 10);
+  lv.spawn = { x: 15, z: 19 };
+  return lv;
+}

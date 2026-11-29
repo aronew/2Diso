@@ -1,0 +1,203 @@
+import * as THREE from 'three';
+// Low-resolution "3D-to-pixel" pipeline.
+//  1. Scene (layers 0+1) -> rtMain (HalfFloat, depth) at logical res + 2px margin
+//  2. Solid geometry (layer 0) with normal override -> rtNormal (+depth) for outlines
+//  3. Bright-pass + separable blur at 1/2 and 1/4 res -> bloom
+//  4. Final pass: texel-snapped sampling (nearest), depth/normal outlines, bloom, void fog,
+//     filmic tone map, navy-lifted grade, ordered dither, vignette, sub-pixel camera offset,
+//     integer upscale to the canvas.
+export const LOGICAL_W = 640, LOGICAL_H = 360, MARGIN = 2;
+export const PPU = 22.6274; // screen pixels per world unit horizontally (tile diamond = 32px)
+
+const FS_QUAD = new THREE.PlaneGeometry(2, 2);
+const VS = `varying vec2 vUv; void main(){ vUv = uv; gl_Position = vec4(position.xy,0.,1.); }`;
+
+export class Pipeline {
+  constructor(canvas) {
+    this.canvas = canvas;
+    const r = (this.renderer = new THREE.WebGLRenderer({ canvas, antialias: false, powerPreference: 'high-performance', preserveDrawingBuffer: true }));
+    r.setPixelRatio(1); r.autoClear = false;
+    r.shadowMap.enabled = true; r.shadowMap.type = THREE.BasicShadowMap;
+    r.outputColorSpace = THREE.LinearSRGBColorSpace;
+    this.W = LOGICAL_W + MARGIN * 2; this.H = LOGICAL_H + MARGIN * 2;
+    const opt = { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, type: THREE.HalfFloatType };
+    this.rtMain = new THREE.WebGLRenderTarget(this.W, this.H, { ...opt, depthTexture: new THREE.DepthTexture(this.W, this.H) });
+    this.rtNormal = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
+    const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType };
+    this.bloomA = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
+    this.bloomB = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
+    this.bloomC = new THREE.WebGLRenderTarget(this.W >> 2, this.H >> 2, lin);
+    this.bloomD = new THREE.WebGLRenderTarget(this.W >> 2, this.H >> 2, lin);
+    this.normalMat = new THREE.MeshNormalMaterial();
+    this.quadScene = new THREE.Scene(); this.quadCam = new THREE.OrthographicCamera(-1, 1, 1, -1, 0, 1);
+    this.quad = new THREE.Mesh(FS_QUAD, null); this.quad.frustumCulled = false; this.quadScene.add(this.quad);
+    this.brightMat = new THREE.ShaderMaterial({ vertexShader: VS, uniforms: { tSrc: { value: null }, uThresh: { value: 0.85 } }, fragmentShader: `
+      uniform sampler2D tSrc; uniform float uThresh; varying vec2 vUv;
+      void main(){ vec3 c = texture2D(tSrc, vUv).rgb; float l = max(c.r,max(c.g,c.b)); gl_FragColor = vec4(c * smoothstep(uThresh, uThresh+0.6, l), 1.); }` });
+    this.blurMat = new THREE.ShaderMaterial({ vertexShader: VS, uniforms: { tSrc: { value: null }, uDir: { value: new THREE.Vector2() } }, fragmentShader: `
+      uniform sampler2D tSrc; uniform vec2 uDir; varying vec2 vUv;
+      void main(){ vec3 s = texture2D(tSrc,vUv).rgb*0.227;
+        s += (texture2D(tSrc,vUv+uDir*1.385).rgb + texture2D(tSrc,vUv-uDir*1.385).rgb)*0.316;
+        s += (texture2D(tSrc,vUv+uDir*3.23).rgb + texture2D(tSrc,vUv-uDir*3.23).rgb)*0.07;
+        gl_FragColor = vec4(s,1.); }` });
+    this.finalMat = new THREE.ShaderMaterial({
+      vertexShader: VS,
+      uniforms: {
+        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture },
+        tBloom1: { value: this.bloomB.texture }, tBloom2: { value: this.bloomD.texture },
+        uRes: { value: new THREE.Vector2(this.W, this.H) }, uView: { value: new THREE.Vector2(LOGICAL_W, LOGICAL_H) },
+        uOffset: { value: new THREE.Vector2() }, uDepthRange: { value: 100 }, uTime: { value: 0 },
+        uBloom: { value: 0.9 }, uExposure: { value: 1.0 }, uVoid: { value: new THREE.Color(0x03050c) }, uVoidDepth: { value: 5 },
+        uFlash: { value: 0 }, uFlashColor: { value: new THREE.Color(1, 1, 1) }, uVignette: { value: 0.55 }, uHurt: { value: 0 },
+        uGradeShadow: { value: new THREE.Color(0x0b1424) }, uGradeHigh: { value: new THREE.Color(0xfff1df) }, uSat: { value: 1.08 }, uDither: { value: 1 },
+        uChroma: { value: 0 },
+        uCamPos: { value: new THREE.Vector3() }, uRight: { value: new THREE.Vector3() }, uUp: { value: new THREE.Vector3() }, uFwd: { value: new THREE.Vector3() }, uHalf: { value: new THREE.Vector2() }, uNear: { value: 1 },
+        uMist: { value: new THREE.Color(0x0e2a3a) }, uMistAmt: { value: 0.0 },
+      },
+      fragmentShader: `
+      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2;
+      uniform vec2 uRes, uView, uOffset; uniform float uDepthRange, uTime, uBloom, uExposure, uVoidDepth, uFlash, uVignette, uHurt, uSat, uDither, uChroma;
+      uniform vec3 uVoid, uFlashColor, uGradeShadow, uGradeHigh, uCamPos, uRight, uUp, uFwd, uMist; uniform vec2 uHalf; uniform float uNear, uMistAmt;
+      varying vec2 vUv;
+      float bayer(vec2 p){ int x=int(mod(p.x,4.)), y=int(mod(p.y,4.)); int i=x+y*4;
+        float m[16]; m[0]=0.;m[1]=8.;m[2]=2.;m[3]=10.;m[4]=12.;m[5]=4.;m[6]=14.;m[7]=6.;m[8]=3.;m[9]=11.;m[10]=1.;m[11]=9.;m[12]=15.;m[13]=7.;m[14]=13.;m[15]=5.;
+        for(int k=0;k<16;k++){ if(k==i) return m[k]/16.-0.5; } return 0.; }
+      vec3 aces(vec3 x){ return clamp((x*(2.51*x+0.03))/(x*(2.43*x+0.59)+0.14),0.,1.); }
+      void main(){
+        // texel-snapped coordinate inside the margin-padded low-res buffer
+        vec2 p = vUv * uView + uOffset + vec2(${MARGIN}.);
+        vec2 tp = floor(p) + 0.5; vec2 uv = tp / uRes; vec2 px = 1.0 / uRes;
+        vec3 col = texture2D(tColor, uv).rgb;
+        if (uChroma > 0.) { col.r = texture2D(tColor, uv + vec2(px.x*uChroma,0.)).r; col.b = texture2D(tColor, uv - vec2(px.x*uChroma,0.)).b; }
+        float d = texture2D(tDepth, uv).r;
+        vec3 n = texture2D(tNormal, uv).rgb * 2. - 1.;
+        // --- outlines ---
+        float dl = texture2D(tDepth, uv - vec2(px.x,0.)).r, dr = texture2D(tDepth, uv + vec2(px.x,0.)).r;
+        float du = texture2D(tDepth, uv + vec2(0.,px.y)).r, dd = texture2D(tDepth, uv - vec2(0.,px.y)).r;
+        float thr = 0.35 / uDepthRange;
+        float edge = 0.;
+        edge = max(edge, step(thr, dl - d)); edge = max(edge, step(thr, dr - d));
+        edge = max(edge, step(thr, du - d)); edge = max(edge, step(thr, dd - d));
+        bool solid = d < 0.9999;
+        if (solid && edge > 0.) col *= 0.38;
+        else if (solid) {
+          vec3 nu = texture2D(tNormal, uv + vec2(0.,px.y)).rgb*2.-1., nl = texture2D(tNormal, uv - vec2(px.x,0.)).rgb*2.-1.;
+          float ne = max(1. - dot(n, nu), 1. - dot(n, nl));
+          if (ne > 0.25 && abs(du - d) < thr*2.) col *= 1.32;
+        }
+        // --- void fog: anything far below the play surface fades into the abyss ---
+        vec2 ndc = uv * 2. - 1.;
+        vec3 wp = uCamPos + uRight * ndc.x * uHalf.x + uUp * ndc.y * uHalf.y + uFwd * (uNear + d * uDepthRange);
+        float vf = solid ? smoothstep(-0.6, -uVoidDepth, wp.y) : 0.;
+        col = mix(col, uVoid, vf * 0.94);
+        // low ground mist that drifts across the play surface
+        float mist = (sin(wp.x*0.35 + uTime*0.25) * sin(wp.z*0.3 - uTime*0.18) * 0.5 + 0.5) * (1. - smoothstep(0.0, 1.6, wp.y));
+        col = mix(col, uMist, mist * uMistAmt * (1. - vf));
+        // --- bloom ---
+        vec3 bl = texture2D(tBloom1, vUv * (uView/uRes) + (uOffset + ${MARGIN}.)/uRes).rgb * 0.7 + texture2D(tBloom2, vUv * (uView/uRes) + (uOffset + ${MARGIN}.)/uRes).rgb * 1.1;
+        col += bl * uBloom;
+        col *= uExposure;
+        col = aces(col);
+        // --- grade: lift shadows to navy, warm highlights, saturation ---
+        float l = dot(col, vec3(0.299,0.587,0.114));
+        col = mix(col, col + uGradeShadow * 0.6, (1. - smoothstep(0.0, 0.45, l)));
+        col *= mix(vec3(1.), uGradeHigh, smoothstep(0.5, 1.0, l) * 0.35);
+        col = mix(vec3(l), col, uSat);
+        // --- vignette & hurt pulse ---
+        vec2 q = vUv - 0.5; float vig = 1. - dot(q, q) * uVignette * 1.6; col *= vig;
+        col = mix(col, vec3(0.55,0.02,0.04), uHurt * smoothstep(0.15, 0.7, length(q)) * 0.65);
+        col = mix(col, uFlashColor, uFlash);
+        col = pow(max(col, 0.), vec3(1./2.2));
+        // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
+        col += bayer(tp) * uDither / 40.;
+        col = floor(col * 40. + 0.5) / 40.;
+        gl_FragColor = vec4(col, 1.);
+      }` ,
+    });
+    this.scale = 2; this.resize();
+    addEventListener('resize', () => this.resize());
+  }
+  resize() {
+    const w = innerWidth, h = innerHeight;
+    this.scale = Math.max(1, Math.floor(Math.min(w / LOGICAL_W, h / LOGICAL_H)));
+    // allow fractional upscale when integer scale wastes >20% of the screen; nearest sampling still keeps texels crisp
+    const fs = Math.min(w / LOGICAL_W, h / LOGICAL_H); if (fs / this.scale > 1.2) this.scale = fs;
+    const cw = Math.round(LOGICAL_W * this.scale), ch = Math.round(LOGICAL_H * this.scale);
+    this.renderer.setSize(cw, ch, false);
+    for (const c of [this.canvas, document.getElementById('ui')]) { if (!c) continue; c.style.width = cw + 'px'; c.style.height = ch + 'px'; }
+    this.cssW = cw; this.cssH = ch;
+  }
+  blit(mat, target) { this.quad.material = mat; this.renderer.setRenderTarget(target); this.renderer.clear(); this.renderer.render(this.quadScene, this.quadCam); }
+  render(scene, camera, post) {
+    const r = this.renderer;
+    // main colour
+    camera.layers.enable(0); camera.layers.enable(1);
+    r.setRenderTarget(this.rtMain); r.setClearColor(post.clear || 0x000000, 1); r.clear(); r.render(scene, camera);
+    // normals+depth of solid geometry only
+    camera.layers.disable(1);
+    const bg = scene.background; scene.background = null; scene.overrideMaterial = this.normalMat;
+    const fogSave = scene.fog; scene.fog = null;
+    r.setRenderTarget(this.rtNormal); r.setClearColor(0x8080ff, 1); r.clear(); r.render(scene, camera);
+    scene.overrideMaterial = null; scene.background = bg; scene.fog = fogSave; camera.layers.enable(1);
+    // bloom chain
+    this.brightMat.uniforms.tSrc.value = this.rtMain.texture; this.brightMat.uniforms.uThresh.value = post.bloomThreshold ?? 0.9; this.blit(this.brightMat, this.bloomA);
+    const bu = this.blurMat.uniforms;
+    bu.tSrc.value = this.bloomA.texture; bu.uDir.value.set(1 / this.bloomA.width, 0); this.blit(this.blurMat, this.bloomB);
+    bu.tSrc.value = this.bloomB.texture; bu.uDir.value.set(0, 1 / this.bloomA.height); this.blit(this.blurMat, this.bloomA);
+    bu.tSrc.value = this.bloomA.texture; bu.uDir.value.set(1 / this.bloomA.width, 0); this.blit(this.blurMat, this.bloomB); // B = mid bloom
+    bu.tSrc.value = this.bloomB.texture; bu.uDir.value.set(1 / this.bloomC.width, 0); this.blit(this.blurMat, this.bloomC);
+    bu.tSrc.value = this.bloomC.texture; bu.uDir.value.set(0, 1 / this.bloomC.height); this.blit(this.blurMat, this.bloomD);
+    bu.tSrc.value = this.bloomD.texture; bu.uDir.value.set(2 / this.bloomC.width, 0); this.blit(this.blurMat, this.bloomC);
+    bu.tSrc.value = this.bloomC.texture; bu.uDir.value.set(0, 2 / this.bloomC.height); this.blit(this.blurMat, this.bloomD); // D = wide bloom
+    // final
+    const u = this.finalMat.uniforms;
+    u.uOffset.value.set(post.offX || 0, post.offY || 0); u.uDepthRange.value = camera.far - camera.near; u.uTime.value = post.time || 0;
+    u.uBloom.value = post.bloom ?? 0.9; u.uExposure.value = post.exposure ?? 1; u.uVoidDepth.value = post.voidDepth ?? 5;
+    u.uCamPos.value.copy(camera.position); u.uNear.value = camera.near; u.uHalf.value.set(camera.right, camera.top);
+    u.uRight.value.set(1, 0, 0).applyQuaternion(camera.quaternion); u.uUp.value.set(0, 1, 0).applyQuaternion(camera.quaternion); u.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);
+    if (post.mist) u.uMist.value.set(post.mist); u.uMistAmt.value = post.mistAmt ?? 0.0;
+    u.uFlash.value = post.flash || 0; if (post.flashColor) u.uFlashColor.value.set(post.flashColor); u.uHurt.value = post.hurt || 0; u.uChroma.value = post.chroma || 0;
+    if (post.void) u.uVoid.value.set(post.void); if (post.shadow) u.uGradeShadow.value.set(post.shadow); if (post.vignette != null) u.uVignette.value = post.vignette;
+    r.setRenderTarget(null); r.setViewport(0, 0, this.renderer.domElement.width, this.renderer.domElement.height); this.quad.material = this.finalMat; r.clear(); r.render(this.quadScene, this.quadCam);
+  }
+}
+
+// Isometric orthographic camera with pixel-grid snapping (removes texel crawl when moving).
+export class IsoCamera {
+  constructor() {
+    const hw = LOGICAL_W / PPU / 2 + MARGIN / PPU, hh = LOGICAL_H / PPU / 2 + MARGIN / PPU;
+    this.cam = new THREE.OrthographicCamera(-hw, hw, hh, -hh, 1, 120);
+    this.elev = THREE.MathUtils.degToRad(30); this.azim = THREE.MathUtils.degToRad(45);
+    this.dist = 60; this.target = new THREE.Vector3(); this.shake = new THREE.Vector2(); this.offX = 0; this.offY = 0;
+    this.right = new THREE.Vector3(); this.up = new THREE.Vector3(); this.fwd = new THREE.Vector3();
+    this.update();
+  }
+  update() {
+    const c = this.cam, e = this.elev, a = this.azim;
+    const dir = new THREE.Vector3(Math.cos(e) * Math.sin(a), Math.sin(e), Math.cos(e) * Math.cos(a));
+    // basis
+    this.fwd.copy(dir).negate(); this.right.set(Math.cos(a), 0, -Math.sin(a)); this.up.crossVectors(this.right, this.fwd).normalize();
+    // project target onto camera plane, snap to pixel grid
+    const t = this.target.clone().addScaledVector(this.right, this.shake.x).addScaledVector(this.up, this.shake.y);
+    const px = 1 / PPU;
+    const rx = t.dot(this.right), uy = t.dot(this.up);
+    const sx = Math.round(rx / px) * px, sy = Math.round(uy / px) * px;
+    this.offX = (rx - sx) / px; this.offY = (uy - sy) / px;
+    const snapped = t.clone().addScaledVector(this.right, sx - rx).addScaledVector(this.up, sy - uy);
+    c.position.copy(snapped).addScaledVector(dir, this.dist); c.up.set(0, 1, 0); c.lookAt(snapped);
+    c.updateMatrixWorld(); c.updateProjectionMatrix();
+  }
+  // world point -> logical screen pixel
+  toScreen(v, out = { x: 0, y: 0 }) {
+    const p = v.clone().project(this.cam);
+    const hw = LOGICAL_W / 2 + MARGIN, hh = LOGICAL_H / 2 + MARGIN;
+    out.x = (p.x * hw + hw) - MARGIN - this.offX; out.y = (-p.y * hh + hh) - MARGIN + this.offY; return out;
+  }
+  // logical screen pixel -> ground point at height y
+  toGround(sx, sy, h = 0) {
+    const hw = LOGICAL_W / 2 + MARGIN, hh = LOGICAL_H / 2 + MARGIN;
+    const nx = (sx + MARGIN + this.offX - hw) / hw, ny = -((sy + MARGIN - this.offY - hh) / hh);
+    const o = new THREE.Vector3(nx, ny, -1).unproject(this.cam), o2 = new THREE.Vector3(nx, ny, 1).unproject(this.cam);
+    const d = o2.sub(o); const t = (h - o.y) / d.y; return o.addScaledVector(d, t);
+  }
+}

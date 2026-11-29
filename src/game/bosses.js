@@ -1,0 +1,150 @@
+import * as THREE from 'three';
+import { Enemy, ENEMY_DEFS } from './enemies.js';
+import { glow, GRAD } from '../render/materials.js';
+// Bosses: learnable attack sequences, phase transitions with invulnerable roar + arena change.
+Object.assign(ENEMY_DEFS, {
+  sexton: { name: 'SEXTON, THE BELL ENGINE', hp: 1400, speed: 2.2, radius: 1.3, poise: 400, weight: 0.95, dmg: 18, ash: 40, scrap: 60, boss: true },
+  archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.1, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
+  foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.2, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
+});
+const tm = (c) => new THREE.MeshToonMaterial({ color: c, gradientMap: GRAD });
+function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
+function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
+
+export class Boss extends Enemy {
+  constructor(game, type, x, z, opts) { super(game, type, x, z, opts); this.phase = 1; this.queue = []; this.atk = null; this.lastAtk = null; this.boss = true; this.cd = 1.5; this.hover = type === 'archivist' ? 1.6 : 0; }
+  build() {
+    const r = this.root; const P = (this.parts = {});
+    const body = this.m(0x3b3540), dark = this.m(0x1b1a20), plate = this.m(0x9a8a70), brass = this.m(0x8a6a3a);
+    if (this.type === 'sexton') {
+      this.eyeMat = glow(0xff6a2a, 3); this.coreMat = glow(0xff7a2a, 3);
+      const b = new THREE.Group(); r.add(b); P.body = b;
+      // bell: lathe profile
+      const pts = []; for (let i = 0; i <= 10; i++) { const t = i / 10; pts.push(new THREE.Vector2(0.55 + Math.pow(t, 2.2) * 1.05 + (t > 0.9 ? 0.12 : 0), 3.2 - t * 2.6)); }
+      const bell = mesh(b, new THREE.LatheGeometry(pts, 10), brass, 0, 0, 0); bell.material.side = THREE.DoubleSide;
+      mesh(b, new THREE.CylinderGeometry(0.4, 0.55, 0.5, 10), dark, 0, 3.4, 0); mesh(b, new THREE.TorusGeometry(0.35, 0.08, 4, 10), plate, 0, 3.75, 0).rotation.x = Math.PI / 2;
+      mesh(b, new THREE.SphereGeometry(0.5, 10, 8), this.coreMat, 0, 0.9, 0).castShadow = false;
+      for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bx(b, 0.12, 2.2, 0.12, dark, Math.cos(a) * 1.25, 1.6, Math.sin(a) * 1.25).rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
+      P.rings = []; for (let i = 0; i < 2; i++) { const ring = mesh(b, new THREE.TorusGeometry(1.9 + i * 0.35, 0.07, 4, 24), plate, 0, 1.3 + i * 0.9, 0); ring.rotation.x = Math.PI / 2; P.rings.push(ring);
+        for (let k = 0; k < 4; k++) bx(ring, 0.18, 0.18, 0.18, this.eyeMat, Math.cos(k * Math.PI / 2) * (1.9 + i * 0.35), Math.sin(k * Math.PI / 2) * (1.9 + i * 0.35), 0).castShadow = false; }
+      bx(b, 0.9, 0.12, 0.06, this.eyeMat, 0, 2.2, 1.12).castShadow = false;
+    } else if (this.type === 'archivist') {
+      this.eyeMat = glow(0xd04aff, 3); this.coreMat = glow(0x5ce6ff, 3);
+      const b = new THREE.Group(); r.add(b); P.body = b;
+      mesh(b, new THREE.OctahedronGeometry(0.9, 0), body, 0, 0, 0).scale.set(1, 1.5, 1);
+      mesh(b, new THREE.TorusGeometry(1.0, 0.06, 4, 16), plate, 0, 0.3, 0).rotation.x = Math.PI / 2;
+      bx(b, 0.5, 0.14, 0.1, this.eyeMat, 0, 0.35, 0.78).castShadow = false; mesh(b, new THREE.IcosahedronGeometry(0.3, 0), this.coreMat, 0, -0.4, 0.55).castShadow = false;
+      P.tomes = []; for (let i = 0; i < 6; i++) { const t = new THREE.Group(); b.add(t); bx(t, 0.5, 0.7, 0.1, plate, 0, 0, 0); bx(t, 0.36, 0.06, 0.11, glow(0x5ce6ff, 2), 0, 0.1, 0).castShadow = false; P.tomes.push(t); }
+      for (let i = 0; i < 5; i++) { const c = bx(b, 0.06, 1.4 + i * 0.2, 0.06, dark, (i - 2) * 0.25, -1.4 - i * 0.05, -0.2); c.rotation.z = (i - 2) * 0.1; }
+    } else {
+      this.eyeMat = glow(0xff3a4a, 3); this.coreMat = glow(0xff7a2a, 3);
+      const b = new THREE.Group(); r.add(b); P.body = b;
+      for (const s of [-1, 1]) { bx(b, 0.45, 1.2, 0.5, dark, 0.35 * s, 0.6, 0); bx(b, 0.5, 0.3, 0.6, plate, 0.35 * s, 0.2, 0.05); }
+      bx(b, 1.5, 1.2, 0.9, body, 0, 1.8, 0); bx(b, 1.2, 0.7, 0.1, plate, 0, 1.9, 0.46); bx(b, 0.34, 0.34, 0.06, this.coreMat, 0, 1.75, 0.52).castShadow = false;
+      bx(b, 0.6, 0.55, 0.55, dark, 0, 2.7, 0.05); bx(b, 0.8, 0.12, 0.6, brass, 0, 3.0, 0); for (let i = 0; i < 5; i++) bx(b, 0.1, 0.35, 0.1, brass, -0.3 + i * 0.15, 3.2, 0);
+      bx(b, 0.4, 0.06, 0.04, this.eyeMat, 0, 2.72, 0.33).castShadow = false;
+      for (const s of [-1, 1]) bx(b, 0.7, 0.45, 0.8, plate, 0.95 * s, 2.3, 0);
+      const A = new THREE.Group(); A.position.set(1.0, 2.0, 0); b.add(A); bx(A, 0.35, 1.0, 0.35, body, 0, -0.5, 0); P.hammer = new THREE.Group(); P.hammer.position.set(0, -1.0, 0.2); A.add(P.hammer);
+      bx(P.hammer, 0.15, 0.15, 2.2, dark, 0, 0, 0.9); bx(P.hammer, 0.8, 0.7, 0.7, brass, 0, 0, 2.0); bx(P.hammer, 0.82, 0.2, 0.72, this.coreMat, 0, 0, 2.0).castShadow = false; P.arm = A;
+      const A2 = new THREE.Group(); A2.position.set(-1.0, 2.0, 0); b.add(A2); bx(A2, 0.35, 1.0, 0.35, body, 0, -0.5, 0); bx(A2, 0.45, 0.45, 0.45, plate, 0, -1.0, 0.1); P.arm2 = A2;
+    }
+  }
+  pick() {
+    const pools = {
+      sexton: [['toll', 'volley', 'summon', 'drop'], ['toll', 'spiral', 'drop', 'volley', 'summon']],
+      archivist: [['curtain', 'seekers', 'blink', 'volley'], ['sweep', 'curtain', 'seekers', 'blink', 'sweep']],
+      foundryKing: [['charge', 'sweepCone', 'mortars', 'charge'], ['charge', 'erupt', 'sweepCone', 'mortars', 'erupt']],
+    }[this.type][this.phase - 1];
+    let a; do { a = pools[Math.floor(Math.random() * pools.length)]; } while (a === this.lastAtk && pools.length > 1);
+    this.lastAtk = a; return a;
+  }
+  ai(sdt, nx, nz, dist) {
+    const g = this.g, pl = g.player;
+    if (this.state === 'roar') { this.vel.multiplyScalar(0.8); this.flash = Math.sin(this.stateT * 30) > 0 ? 0.4 : 0; if (this.stateT > 2.0) { this.setState('chase'); this.invulnerable = false; this.cd = 0.6; } return; }
+    if (this.phase === 1 && this.hp < this.maxHp * 0.55) { // phase transition
+      this.phase = 2; this.setState('roar'); this.invulnerable = true; this.atk = null; g.audio.play('bossRoar'); g.shake(1); g.flash(0.3, '#ff3a4a'); g.proj.clear('enemy'); g.fx.ring(this.pos.x, this.pos.z, [3, 0.6, 0.3], 9, 0.7);
+      g.popText(this.pos.x, this.pos.z, 'PHASE II', '#ff3a4a', true); g.events.emit('bossPhase', 2); g.clearTelegraphs(); return;
+    }
+    if (!this.atk) {
+      // reposition between attacks
+      const want = this.type === 'foundryKing' ? 3 : 6; this.steer(sdt, pl.pos.x - nx * want, pl.pos.z - nz * want, this.def.speed, 3); this.face(this.toP, sdt, 3);
+      if (this.cd <= 0) { this.atk = { name: this.pick(), t: 0, n: 0 }; this.vel.multiplyScalar(0.3); }
+      return;
+    }
+    const A = this.atk; A.t += sdt; const P2 = this.phase === 2; let done = false;
+    switch (A.name) {
+      // ---------------- SEXTON ----------------
+      case 'toll': { // concentric bullet rings with a rotating safe gap
+        if (A.n === 0) { this.telegraph({ shape: 'circle', x: this.pos.x, z: this.pos.z, r: 3, dur: 0.9, follow: this }); g.audio.play('telegraph'); A.n = 1; A.gap = this.toP + Math.PI + (Math.random() - 0.5); }
+        const rings = P2 ? 4 : 3;
+        if (A.n >= 1 && A.t > 0.9 + (A.n - 1) * 0.55 && A.n <= rings) { g.audio.play('slam'); g.shake(0.3); g.fx.ring(this.pos.x, this.pos.z, [3, 1, 0.3], 3, 0.3);
+          const cnt = 30, gapW = P2 ? 0.55 : 0.7; for (let i = 0; i < cnt; i++) { const a = i / cnt * Math.PI * 2; let d = Math.atan2(Math.sin(a - A.gap), Math.cos(a - A.gap)); if (Math.abs(d) < gapW) continue; this.shoot(a, P2 ? 6 : 5, { y: 0.7, r: 0.2 }); }
+          A.gap += (A.n % 2 ? 1 : -1) * (P2 ? 0.9 : 0.6); A.n++; }
+        if (A.n > rings && A.t > 0.9 + rings * 0.55 + 0.6) done = true; break;
+      }
+      case 'volley': { // aimed fans
+        if (A.t > A.n * 0.45 + 0.4 && A.n < (P2 ? 4 : 3)) { const k = P2 ? 7 : 5; for (let i = 0; i < k; i++) this.shoot(this.toP + (i - (k - 1) / 2) * 0.16, 8, { y: 1.2, r: 0.17 }); A.n++; this.squash = 0.2; }
+        this.face(this.toP, sdt, 5); if (A.t > 2.2) done = true; break;
+      }
+      case 'spiral': { this.parts.rings && (this.parts.rings[0].rotation.z += sdt * 3); if (A.t > A.n * 0.09 && A.t < 3.2) { for (let k = 0; k < 3; k++) this.shoot(A.n * 0.27 + k * Math.PI * 2 / 3, 5.5, { y: 0.8, r: 0.16 }); A.n++; } this.steer(sdt, pl.pos.x, pl.pos.z, 1.2, 2); if (A.t > 3.6) done = true; break; }
+      case 'summon': { if (A.n === 0) { A.n = 1; g.audio.play('bossRoar'); const alive = g.enemies.filter(e => !e.dead && !e.boss).length; for (let i = 0; i < Math.max(0, (P2 ? 3 : 2) - alive); i++) { const a = Math.random() * 6; g.spawnEnemy(this.type === 'sexton' ? (i % 2 ? 'wisp' : 'scrapper') : this.type === 'archivist' ? 'lurker' : 'knight', this.pos.x + Math.cos(a) * 3, this.pos.z + Math.sin(a) * 3); } } if (A.t > 1.2) done = true; break; }
+      case 'drop': { // rises and crashes down where the player stood
+        if (A.n === 0) { A.n = 1; A.tx = pl.pos.x; A.tz = pl.pos.z; this.intangible = true; this.tg = this.telegraph({ shape: 'circle', x: A.tx, z: A.tz, r: 3.2, dur: 1.25 }); g.audio.play('telegraph'); }
+        if (A.t < 0.6) this.hover = A.t * 14; else if (A.t < 1.25) { this.hover = 8; this.pos.x += (A.tx - this.pos.x) * Math.min(1, sdt * 8); this.pos.z += (A.tz - this.pos.z) * Math.min(1, sdt * 8); }
+        else if (A.n === 1) { A.n = 2; this.hover = 0; this.intangible = false; g.audio.play('slam'); g.audio.play('explode'); g.shake(0.9); g.fx.ring(A.tx, A.tz, [3, 1, 0.3], 4, 0.5); g.fx.dust(A.tx, A.tz, 20, g.dustCol); for (let i = 0; i < 14; i++) g.fx.chunk(A.tx, 0.2, A.tz, [0.4, 0.3, 0.25], 0.18, 7, 2.5);
+          if (Math.hypot(pl.pos.x - A.tx, pl.pos.z - A.tz) < 3.2 + pl.radius) pl.hurt(this.def.dmg * 1.4, A.tx, A.tz, { melee: true });
+          if (P2) for (let i = 0; i < 16; i++) this.shoot(i / 16 * Math.PI * 2, 6, { y: 0.5 }); }
+        if (A.t > 2.1) done = true; break;
+      }
+      // ---------------- ARCHIVIST ----------------
+      case 'curtain': { // walls of orbs with a single gap you must find
+        if (A.t > A.n * 0.7 && A.n < (P2 ? 4 : 3)) { const gap = Math.floor(Math.random() * 7) - 3; const perp = this.toP + Math.PI / 2;
+          for (let i = -8; i <= 8; i++) { if (Math.abs(i - gap * 2) <= 1) continue; const ox = this.pos.x + Math.cos(perp) * i * 0.6, oz = this.pos.z + Math.sin(perp) * i * 0.6; g.proj.spawn({ team: 'enemy', kind: 'orb', x: ox, y: 1.0, z: oz, vx: Math.cos(this.toP) * 5, vz: Math.sin(this.toP) * 5, dmg: this.def.dmg * 0.8, r: 0.17, life: 4, col: [2.6, 0.5, 3.2], colN: [0.8, 0.2, 1] }); }
+          g.audio.play('enemyShot'); A.n++; }
+        if (A.t > 2.6) done = true; break;
+      }
+      case 'seekers': { if (A.t > A.n * 0.25 && A.n < 6) { const a = this.toP + (A.n - 2.5) * 0.5; this.shoot(a, 4, { r: 0.2, curve: (A.n % 2 ? 1 : -1) * 0.9, col: [0.6, 2.4, 3.2], life: 3.5 }); A.n++; } if (A.t > 2) done = true; break; }
+      case 'blink': { if (A.n === 0) { A.n = 1; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); this.root.visible = false; this.intangible = true; }
+        if (A.t > 0.6 && A.n === 1) { A.n = 2; const a = Math.random() * 6; for (let k = 0; k < 10; k++) { const tx = pl.pos.x + Math.cos(a + k) * 6, tz = pl.pos.z + Math.sin(a + k) * 6; if (g.world.walkableAt(tx, tz)) { this.pos.set(tx, 0, tz); break; } } this.root.visible = true; this.intangible = false; g.fx.sparks(this.pos.x, 2, this.pos.z, 20, [0.8, 0.3, 1], 6); for (let i = 0; i < 12; i++) this.shoot(i / 12 * Math.PI * 2, 4.5, { y: 1.5 }); }
+        if (A.t > 1.3) done = true; break; }
+      case 'sweep': { // rotating telegraphed beam
+        if (A.n === 0) { A.n = 1; A.a = this.toP - 1.4; A.dir = Math.random() < 0.5 ? 1 : -1; if (A.dir < 0) A.a = this.toP + 1.4; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: A.a, len: 16, w: 0.8, dur: 0.8 }); g.audio.play('telegraph'); }
+        if (A.t > 0.8 && A.t < 3.0) { A.a += A.dir * sdt * 1.25; const len = g.world.raycast(this.pos.x, this.pos.z, Math.cos(A.a), Math.sin(A.a), 16); g.beamFx(this.pos.x, 1.6, this.pos.z, A.a, len, [2.6, 0.5, 3.2], true);
+          const ex = pl.pos.x - this.pos.x, ez = pl.pos.z - this.pos.z, t = ex * Math.cos(A.a) + ez * Math.sin(A.a); if (t > 0 && t < len && Math.abs(-ex * Math.sin(A.a) + ez * Math.cos(A.a)) < 0.4 + pl.radius) pl.hurt(this.def.dmg, this.pos.x, this.pos.z, { x: this.pos.x, z: this.pos.z }); if (Math.random() < 0.3) g.audio.play('lance'); }
+        if (A.t > 3.3) done = true; break;
+      }
+      // ---------------- FOUNDRY KING ----------------
+      case 'charge': {
+        if (A.n === 0) { A.n = 1; A.a = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: A.a, len: 12, w: 2.0, dur: 0.75 }); g.audio.play('telegraph'); this.squash = -0.3; }
+        this.face(A.a, sdt, 20);
+        if (A.t > 0.75 && A.t < 1.35) { this.vel.set(Math.cos(A.a) * 17, 0, Math.sin(A.a) * 17); if (Math.random() < 0.5) g.spawnFirePatch(this.pos.x, this.pos.z, P2 ? 4 : 2.5); if (!A.hit && this.dist < this.radius + 0.8) { A.hit = pl.hurt(this.def.dmg, this.pos.x, this.pos.z, { melee: true }); } }
+        if (A.t > 1.35 && A.n === 1) { A.n = 2; this.vel.multiplyScalar(0.1); g.shake(0.4); g.audio.play('slam'); }
+        if (A.t > 2.0) done = true; break;
+      }
+      case 'sweepCone': {
+        if (A.n === 0) { A.n = 1; A.a = this.toP; this.tg = this.telegraph({ shape: 'cone', x: this.pos.x, z: this.pos.z, ang: A.a, r: 4.2, arc: 2.6, dur: 0.7, follow: this }); g.audio.play('telegraph'); }
+        if (this.parts.arm) this.parts.arm.rotation.y = A.t < 0.7 ? -1.2 * (A.t / 0.7) : Math.min(1.6, -1.2 + (A.t - 0.7) * 14);
+        if (A.t > 0.7 && A.n === 1) { A.n = 2; g.audio.play('swing'); g.audio.play('slam'); g.shake(0.5); const da = Math.atan2(Math.sin(this.toP - A.a), Math.cos(this.toP - A.a)); if (this.dist < 4.2 + pl.radius && Math.abs(da) < 1.3) pl.hurt(this.def.dmg * 1.2, this.pos.x, this.pos.z, { melee: true });
+          g.fx.sparks(this.pos.x + Math.cos(A.a) * 3, 0.5, this.pos.z + Math.sin(A.a) * 3, 20, [1, 0.5, 0.2], 7); if (P2) for (let i = -3; i <= 3; i++) this.shoot(A.a + i * 0.18, 7, { y: 0.5 }); }
+        if (A.t > 1.4) { done = true; if (this.parts.arm) this.parts.arm.rotation.y = 0; } break;
+      }
+      case 'mortars': { if (A.t > A.n * 0.22 && A.n < (P2 ? 9 : 6)) { const tx = pl.pos.x + (Math.random() - 0.5) * 5 + pl.vel.x * 0.5, tz = pl.pos.z + (Math.random() - 0.5) * 5 + pl.vel.z * 0.5; g.lob(this.pos.x, 3, this.pos.z, tx, tz, 1.1, 1.6, this.def.dmg * 0.9); A.n++; } if (A.t > 2.6) done = true; break; }
+      case 'erupt': { // checkerboard eruption: alternate safe tiles
+        if (A.n === 0) { A.n = 1; A.par = Math.random() < 0.5 ? 0 : 1; const cx = Math.floor(this.g.arenaCenter.x), cz = Math.floor(this.g.arenaCenter.z); A.cells = [];
+          for (let x = -7; x <= 7; x += 2) for (let z = -7; z <= 7; z += 2) { if (((x + z) / 2 + 100) % 2 !== A.par) continue; const px = cx + x, pz = cz + z; if (!g.world.walkableAt(px, pz)) continue; A.cells.push([px, pz]); this.telegraph({ shape: 'square', x: px, z: pz, r: 1, dur: 1.1 }); } g.audio.play('telegraph'); }
+        if (A.t > 1.1 && A.n === 1) { A.n = 2; g.audio.play('explode'); g.shake(0.6); for (const [px, pz] of A.cells) { g.fx.explosion(px, 0.3, pz, 0.6, [1, 0.45, 0.1]); if (Math.abs(pl.pos.x - px) < 1 + pl.radius * 0.5 && Math.abs(pl.pos.z - pz) < 1 + pl.radius * 0.5) pl.hurt(this.def.dmg, px, pz, null); } }
+        if (A.t > 1.8) done = true; break;
+      }
+    }
+    if (done) { this.atk = null; this.cd = P2 ? 0.55 : 0.95; this.tg = null; }
+  }
+  sync(dt) {
+    super.sync(dt); const P = this.parts, t = this.t;
+    if (P.rings) { P.rings[0].rotation.z += dt * 0.8; P.rings[1].rotation.z -= dt * 1.1; }
+    if (P.tomes) P.tomes.forEach((tm, i) => { const a = t * 1.3 + i / 6 * Math.PI * 2; tm.position.set(Math.cos(a) * 1.7, Math.sin(t * 2 + i) * 0.3, Math.sin(a) * 1.7); tm.rotation.y = -a; });
+    if (this.type !== 'archivist') this.root.position.y = this.hover; else this.root.position.y = this.hover + Math.sin(t * 1.5) * 0.25;
+    this.g.lights.push(this.pos.x, 1.5, this.pos.z, this.type === 'archivist' ? 0xb48cff : 0xff7a2a, 3, 7);
+  }
+  dmgMul(info) { return this.invulnerable ? 0 : super.dmgMul(info); }
+  onHit(info) { this.flash = 1; this.squash = 0.08; this.poise -= info.amount; if (this.poise <= 0) { this.poise = this.def.poise; this.atk = null; this.setState('stagger'); this.g.popText(this.pos.x, this.pos.z, 'BROKEN', '#ffd36a', true); } }
+}
