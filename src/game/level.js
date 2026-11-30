@@ -286,7 +286,7 @@ export function buildHubLevel(game, save) {
     eng.traverse((o) => { if (o.isMesh) o.castShadow = true; }); game.scene.add(G); lv.props.push(G);
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 0], [0, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) W.set(40 + dx, 37 + dz, T.LOW);
     game.lights.addStatic(40, 3.2, 37, 0xffd8a0, 3.4, 7); game.lights.addStatic(38.5, 0.8, 37, 0xff8a2a, 1.2, 3, 0.2); }
-  for (const [kind, x, z, rot] of [['locker', 22.5, 24, Math.PI / 2], ['plant', 22.5, 12.5], ['plant', 41.5, 12.5], ['crate', 23.5, 21.5], ['barrel', 40.5, 23.5], ['stool', 29.5, 21.5], ['stool', 34.5, 21.5], ['table', 32, 21.5], ['console', 41.5, 14.5, -Math.PI / 2], ['cables', 26.5, 23.5, 0.6]]) R(kind, x, z, rot);
+  for (const [kind, x, z, rot] of [['galley', 24.8, 21.6], ['bookshelf', 22.6, 15.8, Math.PI / 2], ['plant', 22.5, 12.5], ['plant', 41.5, 12.5], ['crate', 23.5, 21.5], ['barrel', 40.5, 23.5], ['stool', 29.5, 21.5], ['stool', 34.5, 21.5], ['table', 32, 21.5], ['console', 41.5, 14.5, -Math.PI / 2], ['cables', 26.5, 23.5, 0.6]]) R(kind, x, z, rot);
   const puddle = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), toon(0x0c1016)); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(x, 0.007, z); game.scene.add(m); lv.props.push(m); };
   puddle(26.5, 38.5, 0.7); puddle(37.5, 31.5, 0.5); puddle(54.5, 21.5, 0.6); puddle(8.5, 20.5, 0.5);
   lv.spawn = { x: 32, z: 30 };

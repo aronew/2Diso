@@ -148,7 +148,7 @@ export class Game {
     const rs = this.run.rooms[r.id]; const pts = spawnPoints(this.run.d, r, wave.length + 4, this.run.rng, this.player.pos); rs.pending = (rs.pending || 0) + wave.length;
     wave.forEach((w, i) => { const [x, z] = pts[i % pts.length]; this.telegraph({ shape: 'circle', x, z, r: 0.7, dur: delay + i * 0.08, col: 0xff9a3c });
       for (let k = 0; k < 3; k++) this.fx.p({ x, y: 0.1, z, vy: 3 + k, life: delay, size: 2, c0: [3, 1, 0.4, 1], c1: [1, 0.2, 0, 0], drag: 1 });
-      this.after(delay + i * 0.08, () => { rs.pending--; this.spawnEnemy(w.type, x, z, { elite: w.elite }); this.fx.ring(x, z, [3, 1, 0.4], 1.4, 0.3); this.fx.sparks(x, 0.5, z, 10, [1, 0.4, 0.2], 5); this.audio.play('smallExplode'); }); });
+      this.after(delay + i * 0.08, () => { rs.pending--; this.spawnEnemy(w.type, x, z, { elite: w.elite }); this.fx.ring(x, z, [3, 2.0, 0.7], 1.4, 0.3); this.fx.sparks(x, 0.5, z, 10, [1, 0.65, 0.25], 5); this.audio.play('smallExplode'); }); });
   }
   spawnEnemy(type, x, z, opts = {}) { const e = new Enemy(this, type, x, z, { diff: 1 + (this.run ? this.run.tier * 0.35 + this.run.d.rooms[this.run.current].depth * 0.06 : 0), pal: this.pal, ...opts }); this.enemies.push(e); return e; }
   onRoomCleared(r) {

@@ -152,19 +152,10 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 From the round-8 report, highest priority first:
 
-1. **CRITICAL: Kharon red regression** (`r11/run_kharon_4242.png`). Red pixels outside the hero rose from about 170 to 1,582. The critic's samples:
-
-   | Point | RGB | Where |
-   |---|---|---|
-   | (920, 360) | (121, 13, 0) | Right face of a pillar, from y≈300 to y≈440 |
-   | (950, 470) | (96, 26, 6) | Pool at the base of that pillar |
-   | (1178, 404) | (140, 19, 0) | Ground ring decal |
-   | (1160, 368) | (198, 108, 89) | Salmon spawn disc |
-
-   Likely culprits, all unverified: a warm-red point light washing vertical faces (enemy `lights.push` in `Enemy.sync` uses 0xff4a2a or 0xff7a2a for drones and wisps; explosion lights are 0xff8a3a); the warden slam telegraph; the spawn disc. The suggested fix is to clamp every non-hero light and decal hue to 25–45° and cap telegraph-light intensity on walls. Trace this with the object-hiding pixel probe (see the gotchas).
-2. **MAJOR: overlapping pale enemies merge** (lab golems). Darken the training-golem material to value ≤ 0.6, and make the instance seam a dark 1px line even when both bodies are pale.
-3. **MAJOR: the phase-shift ghost is too bright.** Use alpha ≤ 0.5, or render it outline-only.
-4. **MAJOR: hub density.** The mess hall's lower-left 40% is bare deck. Make the locker, console and cables read at 1x by giving them scale and emissive accents.
+1. **Kharon red regression: FIXED after round 8, awaiting round-9 confirmation.** The pixel probe traced it to Gunner Drone point lights (`0xff4a2a`) washing walls, plus red-orange spawn-flash rings. Both are now amber, and every remaining saturated-red pixel in that frame is on Rook's hood. **Rule: hostile lights and FX stay in the 25–45° hue band.**
+2. **Pale overlapping lab golems: FIXED, awaiting confirmation.** The default (non-planet) enemy tint is darker.
+3. **Phase-shift ghost brightness: FIXED, awaiting confirmation.** Alpha is now 0.45.
+4. **Hub density: IMPROVED, awaiting confirmation.** A galley counter (hot plates, menu screen, steam) and a bookshelf were added to the mess hall. Eastward-level density is still a gap.
 5. **Minor:**
    - boss-room wall stipple;
    - `rook_front` is about 70% empty deck;

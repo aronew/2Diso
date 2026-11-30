@@ -36,7 +36,7 @@ export class Enemy {
   m(c) { const mm = tm(c); this.mats.push(mm); return mm; }
   build() {
     const r = this.root, hostile = this.type === 'lurker' || this.type === 'siren' ? 0xd04aff : 0xff4a2a;
-    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x45434e, 0x1c1a20, 0xd0a868, 0x8a5a30] }[this.g.run?.planet] || [0x5a606c, 0x2c3038, 0x9a9282, 0x8a4a2a];
+    const T = { kharon: [0x4e5c6e, 0x232a34, 0xd2c8b4, 0x3a6a70], thessa: [0x8a6a3c, 0x2e2418, 0xe0d0a8, 0x6a4a28], marrow: [0x45434e, 0x1c1a20, 0xd0a868, 0x8a5a30] }[this.g.run?.planet] || [0x3e4450, 0x1c2026, 0x7e7668, 0x7a4026];
     const body = this.m(T[0]), dark = this.m(T[1]), plate = this.m(T[2]), rust = this.m(T[3]);
     this.eyeMat = glow(hostile, 3); this.parts = {};
     switch (this.type) {
@@ -297,7 +297,7 @@ export class Enemy {
     if (P.blades && this.type === 'lurker') P.blades.forEach((A, i) => { A.rotation.x = this.state === 'windup' ? -1.2 : this.state === 'attack' ? 0.8 : -0.2; A.rotation.y = (i ? 1 : -1) * 0.2; });
     if (P.sword) P.sword.rotation.x = this.state === 'windup' ? -2.2 : this.state === 'attack' ? 0.6 : -0.3;
     if (P.barrel) P.barrel.rotation.x = this.state === 'windup' ? -0.2 : -0.5;
-    if (this.type === 'wisp' || this.type === 'drone') this.g.lights.push(this.pos.x, this.hover + 0.4, this.pos.z, this.type === 'wisp' ? 0xff7a2a : 0xff4a2a, 0.8, 2.5);
+    if (this.type === 'wisp' || this.type === 'drone') this.g.lights.push(this.pos.x, this.hover + 0.4, this.pos.z, this.type === 'wisp' ? 0xffa040 : 0xffb050, 0.5, 2.2); // hostile lights stay amber (crimson is Rook's)
   }
   die(silent = false) {
     if (this.dead) return; this.dead = true; const g = this.g;

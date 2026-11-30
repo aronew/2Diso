@@ -163,6 +163,15 @@ export function makeProp(kind, pal, rng) {
     case 'cargo': { const cols = [0x5a4632, 0x3a5058, 0x5a5a3a]; for (let i = 0; i < 3; i++) { const px = (i % 2) * 0.95 - 0.45, py = 0.4 + (i === 2 ? 0.8 : 0), pz = i === 2 ? 0 : 0.1; g.add(box(0.9, 0.8, 0.9, toonD(cols[i], 'bevel'), px, py, pz));
         g.add(box(0.94, 0.07, 0.94, metalD, px, py + 0.3, pz)); g.add(box(0.94, 0.07, 0.94, metalD, px, py - 0.3, pz)); g.add(box(0.1, 0.82, 0.93, toon(0x2a221a), px, py, pz));
         g.add(box(0.4, 0.22, 0.02, toon(0xd8d0b8), px + 0.18, py, pz + 0.46)); g.add(box(0.26, 0.04, 0.025, toon(0xd9822b), px + 0.18, py + 0.02, pz + 0.47)); g.add(box(0.05, 0.05, 0.03, glow(0x7cf2a0, 2.4), px - 0.32, py + 0.2, pz + 0.47)); } out.block = 1; break; }
+    case 'galley': { // mess-hall galley: counter, hot plates, pots, menu screen, steam
+      g.add(box(3.0, 0.9, 0.8, metalD, 0, 0.45, 0)); g.add(box(3.1, 0.08, 0.9, metalL, 0, 0.92, 0)); for (let i = 0; i < 3; i++) g.add(box(0.8, 0.5, 0.04, toonD(0x3a4656, 'plate'), -1 + i, 0.45, 0.42));
+      for (const px of [-0.9, 0.2]) { g.add(glowOnly(box(0.5, 0.03, 0.5, glow(0xff7a2a, 2.2), px, 0.97, 0))); g.add(cyl(0.2, 0.18, 0.28, 8, toonD(0x8a8a8a, 'bevel'), px, 1.12, 0)); }
+      g.add(box(1.0, 0.6, 0.08, metalD, 1.0, 1.55, -0.38)); g.add(glowOnly(box(0.86, 0.46, 0.02, glow(0x7cf2a0, 1.4), 1.0, 1.55, -0.33)));
+      for (let i = 0; i < 4; i++) g.add(glowOnly(box(0.5, 0.04, 0.01, glow(0xe8fff0, 1.8), 0.95, 1.7 - i * 0.1, -0.31)));
+      out.emit = { type: 'steam', y: 1.3 }; out.light = { y: 1.4, color: 0xffb070, intensity: 2.0, dist: 4.5, flicker: 0.15 }; out.block = 1; break; }
+    case 'bookshelf': { g.add(box(1.6, 2.0, 0.45, toonD(0x3a2c22, 'bevel'), 0, 1.0, 0)); const cols = [0x8a3a2a, 0x2c5a6a, 0x6a6a3a, 0x4a3a6a, 0xc8a060];
+      for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 7; i++) { const hgt = rng.range(0.32, 0.48); g.add(box(0.16, hgt, 0.34, toon(rng.pick(cols)), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt / 2, 0.04)); }
+      g.add(glowOnly(box(0.12, 0.12, 0.12, glow(0x5ce6ff, 2.5), 0.6, 1.62, 0.18))); out.light = { y: 1.6, color: 0x5ce6ff, intensity: 0.8, dist: 2.5 }; out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
     case 'floorDecal': { const k = rng.pick(['drain', 'stain', 'stain', 'crack', 'crack', 'glyph']); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: decalTexture(k), transparent: true, depthWrite: false, gradientMap: null }));
       m.rotation.x = -Math.PI / 2; m.position.y = 0.008 + rng.next() * 0.002; m.receiveShadow = true; const sc = k === 'drain' ? 0.9 : rng.range(0.8, 1.6); m.scale.set(sc, sc, 1); g.add(m); break; }
