@@ -8,7 +8,7 @@ Object.assign(ENEMY_DEFS, {
   archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.5, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
   foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.6, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
 });
-const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.16), gradientMap: GRAD, map: DETAIL.plate });
+const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.3), gradientMap: GRAD, map: DETAIL.boss });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
@@ -84,7 +84,7 @@ export class Boss extends Enemy {
       const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
       // edge wear: thin bright catch-light strips on plate edges, and furnace vents on the torso flanks
       for (const [w2, x2, y2, z2] of [[1.24, 0, 2.44, 0.46], [1.0, 0, 1.47, 0.36], [0.6, 0.38, 0.99, 0.32], [0.6, -0.38, 0.99, 0.32]]) bx(b, w2, 0.035, 0.04, this.m(0xe8d8a8), x2, y2, z2);
-      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) bx(b, 0.04, 0.05, 0.3, glow(0xff8a2a, 1.6), 0.64 * s, 1.75 + i * 0.12, 0.05).castShadow = false; bx(b, 0.06, 0.06, 0.06, glow(0xffb040, 2), 0.5 * s, 2.3, 0.47).castShadow = false; }
+      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) bx(b, 0.06, 0.11, 0.42, glow(0xff8a2a, 1.4), 0.65 * s, 1.68 + i * 0.17, 0.05).castShadow = false; bx(b, 0.05, 0.6, 0.5, this.m(0x1a1618), 0.63 * s, 1.85, 0.05); bx(b, 0.06, 0.06, 0.06, glow(0xffb040, 2), 0.5 * s, 2.3, 0.47).castShadow = false; }
       // forge cape / tabard
       const cape = bx(b, 1.3, 1.3, 0.06, this.m(0x4a3a2a), 0, 1.5, -0.55); cape.rotation.x = 0.15;
     }

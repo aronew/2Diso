@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
 | 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
 | 12 | FAIL (regression) | 6–9 | The new hit smear bloomed into a white blob that erased its target (a repeat of round 1); the deck tint was invisible. Fixed in round 13 |
 | 11 | FAIL (closest yet) | 8–9 (pixel, Rook, combat readability, UI at 9) | Stipple fixed; Kharon 'reference-grade'. Path to all-9 given: hub/lab floor contrast, sideways enemy spread, wider Marrow pools, signature hit smear |
@@ -155,7 +156,13 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 ### Open items: visual
 
-**Round-14 fixes are pushed and awaiting review.**
+**Round-15 fixes are pushed and awaiting review.**
+
+- **Crit impact:** a pixel-texture crescent, tapered to 1px tips, with a 3-tone ramp (white core, pale yellow, amber rim). It is anchored on the hull edge, sized about 24 native px, and grows and fades. A 1-frame contact star and spark streaks start from the contact point (`Game.hitSmear`).
+- **Boss materials:** a new `DETAIL.boss` map with 2x-contrast seams, a double panel line, rivets and a soot gradient toward the bottom of each face.
+- **Vargas:** furnace vents enlarged to at least 3×6 native px.
+
+**Round-14 fixes (reviewed):**
 
 - **Plate decks:** plate is the dominant surface again. Grating only appears in clusters near walls (about 25% of tiles), worn lanes use a bright plate variant, and grate stripe contrast is down 40%.
 - **Crit arc:** now a camera-facing billboard crescent, so it is visible from the isometric camera.
