@@ -111,7 +111,7 @@ The game draws low-poly 3D at a **640×360** logical resolution (plus a 2px marg
 - **Bosses:** 3, each with an attack pool, a phase transition at 55% HP, and `resetAttackPose()`.
 - **Dungeons:** generated purely in `dungeon.js` (deterministic, validated, role quotas per wave). There are 25 fragments in 5 Echoes, including duos.
 
-## 4. Review loop status (as of commit `f261919`, after round 8)
+## 4. Review loop status (after round 9; round-10 fixes pushed)
 
 The critics are background subagents, so their IDs don't survive a new session. To continue, spawn fresh critics with the prompt templates below and point them at earlier screenshot folders for before/after.
 
@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 9 | FAIL | 7–9 (Rook 9, combat readability 9) | **No criticals left.** Kharon red confirmed fixed. Majors: blink destination overlaps its departure ring or a pillar, hub density below Eastward, golem-overlap seam unverified |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
 
@@ -149,6 +150,20 @@ It measured by stepping `game.update(1/60)` with scripted input; its scripts are
 Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 8, pacing 7, build variety 6.5, rewards 7, death/retry 7.5, code 8, performance 7.
 
 ### Open items: visual
+
+**Round-10 fixes are pushed and awaiting review.**
+
+- **Blink:** destinations now reject colliders and anything within 3 boss radii of the departure point. The departure ring is dim and short; the destination telegraph is bright.
+- **Mess hall:**
+  - dining rugs, trays, plates and cups on every table;
+  - posters and wall shelves added to the hub wall kit, at denser spacing;
+  - visible galley steam, 3 warm accent pools, and bookshelf spines with label stripes.
+- **Marrow:** braziers are brighter.
+- **Capture:** the golem-overlap capture is now `lab_overlap.png` (two wardens at the same spot).
+
+**Remaining after that:** boss-room wall stipple (minor), Vargas taper (optional), and the overall density and animation-pose gap to Eastward and Unsighted.
+
+The round-8 list below is kept for history; items 1–3 are fixed.
 
 From the round-8 report, highest priority first:
 

@@ -38,7 +38,7 @@ export function makeProp(kind, pal, rng) {
     case 'brazier': {
       g.add(cyl(0.35, 0.25, 0.7, 6, metalD, 0, 0.35, 0)); g.add(cyl(0.45, 0.32, 0.25, 6, metal, 0, 0.8, 0));
       g.add(glowOnly(cyl(0.3, 0.3, 0.1, 6, glow(0xff8a2a, 3.2), 0, 0.93, 0)));
-      out.light = { y: 1.3, color: 0xff8a3a, intensity: 2.6, dist: 6, flicker: 0.35 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break;
+      out.light = { y: 1.3, color: 0xff9a4a, intensity: 3.2, dist: 6.5, flicker: 0.3 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break;
     }
     case 'console': {
       g.add(box(0.9, 0.8, 0.5, metalD, 0, 0.4, 0)); const top = box(0.9, 0.1, 0.6, metal, 0, 0.85, 0.05); top.rotation.x = -0.4; g.add(top);
@@ -129,6 +129,8 @@ export function makeProp(kind, pal, rng) {
     case 'screen': { g.add(box(1.1, 0.7, 0.08, metalD, 0, 1.55, 0.04)); const sc = glowOnly(box(0.95, 0.55, 0.02, glow(rng.pick([0x5ce6ff, 0x7cf2a0, 0xff9a3c]), 1.3), 0, 1.55, 0.09)); g.add(sc);
       for (let i = 0; i < 4; i++) g.add(glowOnly(box(rng.range(0.2, 0.7), 0.04, 0.01, glow(0xe8fbff, 1.8), -0.2 + rng.range(-0.15, 0.15), 1.7 - i * 0.1, 0.1)));
       g.add(box(0.06, 0.4, 0.06, metal, 0, 1.0, 0.04)); out.light = { y: 1.55, color: 0x5ce6ff, intensity: 0.7, dist: 3, flicker: 0.05, dz: 0.5 }; break; }
+    case 'poster': { const pc = rng.pick([0xb8862a, 0x2c6a7a, 0x8a3a2a]); g.add(box(0.7, 1.0, 0.03, toon(0xd8d0b8), 0, 1.5, 0.02)); g.add(box(0.6, 0.45, 0.035, toon(pc), 0, 1.68, 0.025)); for (let i = 0; i < 3; i++) g.add(box(0.5 - i * 0.1, 0.05, 0.036, toon(0x2a2a2a), 0, 1.3 - i * 0.1, 0.026)); break; }
+    case 'wallShelf': { g.add(box(1.3, 0.06, 0.32, metal, 0, 1.4, 0.16)); g.add(box(1.3, 0.06, 0.32, metal, 0, 1.9, 0.16)); for (let i = 0; i < 5; i++) g.add(box(0.16, rng.range(0.12, 0.28), 0.16, toon(rng.pick([0xc8c0b0, 0x5a7a8a, 0xb8862a, 0x6a4a3a])), -0.5 + i * 0.25, 1.5 + (i % 2) * 0.5, 0.16)); g.add(glowOnly(box(0.08, 0.08, 0.04, glow(0x7cf2a0, 2.5), 0.55, 1.97, 0.2))); break; }
     case 'wallVent': { g.add(box(1.0, 0.6, 0.1, metalD, 0, 0.5, 0.05)); for (let i = 0; i < 4; i++) g.add(box(0.9, 0.06, 0.08, metal, 0, 0.3 + i * 0.13, 0.1)); g.add(box(0.12, 1.8, 0.14, metal, 0.6, 0.9, 0.07)); break; }
     // ---------- biome scatter ----------
     case 'coral': { const cols = [0x2a8a8a, 0x3a6a8a, 0x6a4a8a]; for (let i = 0; i < rng.int(4, 7); i++) { const h = rng.range(0.2, 0.7); const c = cyl(0.05, 0.08, h, 5, toon(rng.pick(cols)), rng.range(-0.4, 0.4), h / 2, rng.range(-0.4, 0.4)); c.rotation.set(rng.range(-0.3, 0.3), 0, rng.range(-0.3, 0.3)); g.add(c);
@@ -144,7 +146,7 @@ export function makeProp(kind, pal, rng) {
     }
     case 'chair': { g.add(box(0.5, 0.1, 0.5, metal, 0, 0.45, 0)); g.add(box(0.5, 0.6, 0.08, toon(0x6a5032), 0, 0.8, -0.22)); g.add(cyl(0.05, 0.05, 0.4, 6, metalD, 0, 0.2, 0)); break; }
     case 'table': { g.add(box(1.4, 0.08, 0.8, toonD(0x4a3a2c, 'bevel'), 0, 0.7, 0)); for (const sx of [-0.6, 0.6]) for (const sz of [-0.3, 0.3]) g.add(box(0.07, 0.7, 0.07, metalD, sx, 0.35, sz));
-      g.add(box(0.14, 0.12, 0.14, toon(0xd8d0c0), -0.3, 0.8, 0.1)); g.add(box(0.12, 0.1, 0.12, toon(0x8a6a3a), 0.35, 0.79, -0.1)); g.add(glowOnly(box(0.06, 0.12, 0.06, glow(0xffb060, 3), 0.05, 0.82, 0)));
+      g.add(box(0.14, 0.12, 0.14, toon(0xd8d0c0), -0.3, 0.8, 0.1)); g.add(box(0.12, 0.1, 0.12, toon(0x8a6a3a), 0.35, 0.79, -0.1)); g.add(box(0.36, 0.03, 0.26, toonD(0x7a8490, 'bevel'), -0.45, 0.755, -0.2)); g.add(box(0.36, 0.03, 0.26, toonD(0x7a8490, 'bevel'), 0.45, 0.755, 0.18)); g.add(cyl(0.08, 0.08, 0.02, 8, toon(0xe8e4dc), 0.45, 0.78, 0.18)); g.add(cyl(0.05, 0.04, 0.1, 6, toon(0x5ce6ff), -0.05, 0.8, -0.22)); g.add(glowOnly(box(0.06, 0.12, 0.06, glow(0xffb060, 3), 0.05, 0.82, 0)));
       out.light = { y: 1.0, color: 0xffb060, intensity: 0.8, dist: 2.5, flicker: 0.3 }; out.block = 1; break; }
     case 'stool': { g.add(cyl(0.18, 0.18, 0.08, 6, toonD(0x5a4632, 'bevel'), 0, 0.42, 0)); g.add(cyl(0.04, 0.06, 0.4, 5, metalD, 0, 0.2, 0)); break; }
     case 'bed': { g.add(box(0.9, 0.35, 1.9, metalD, 0, 0.18, 0)); g.add(box(0.85, 0.12, 1.8, toonD(0xd8dce0, 'bevel'), 0, 0.42, 0)); g.add(box(0.8, 0.1, 0.35, toon(0xeef0f2), 0, 0.52, -0.7)); g.add(box(0.86, 0.06, 1.0, toonD(0x2c5a6a, 'bevel'), 0, 0.5, 0.35)); out.block = 1; break; }
@@ -169,8 +171,8 @@ export function makeProp(kind, pal, rng) {
       g.add(box(1.0, 0.6, 0.08, metalD, 1.0, 1.55, -0.38)); g.add(glowOnly(box(0.86, 0.46, 0.02, glow(0x7cf2a0, 1.4), 1.0, 1.55, -0.33)));
       for (let i = 0; i < 4; i++) g.add(glowOnly(box(0.5, 0.04, 0.01, glow(0xe8fff0, 1.8), 0.95, 1.7 - i * 0.1, -0.31)));
       out.emit = { type: 'steam', y: 1.3 }; out.light = { y: 1.4, color: 0xffb070, intensity: 2.0, dist: 4.5, flicker: 0.15 }; out.block = 1; break; }
-    case 'bookshelf': { g.add(box(1.6, 2.0, 0.45, toonD(0x3a2c22, 'bevel'), 0, 1.0, 0)); const cols = [0x8a3a2a, 0x2c5a6a, 0x6a6a3a, 0x4a3a6a, 0xc8a060];
-      for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 7; i++) { const hgt = rng.range(0.32, 0.48); g.add(box(0.16, hgt, 0.34, toon(rng.pick(cols)), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt / 2, 0.04)); }
+    case 'bookshelf': { g.add(box(1.6, 2.0, 0.45, toonD(0x3a2c22, 'bevel'), 0, 1.0, 0)); const cols = [0xb8583a, 0x3c8a9a, 0xa8a050, 0x7a5aa8, 0xe0b870];
+      for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 7; i++) { const hgt = rng.range(0.32, 0.48); g.add(box(0.16, hgt, 0.34, toon(rng.pick(cols)), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt / 2, 0.04)); g.add(box(0.17, 0.035, 0.35, toon(0xe8dcc0), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt * 0.7, 0.045)); }
       g.add(glowOnly(box(0.12, 0.12, 0.12, glow(0x5ce6ff, 2.5), 0.6, 1.62, 0.18))); out.light = { y: 1.6, color: 0x5ce6ff, intensity: 0.8, dist: 2.5 }; out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
     case 'floorDecal': { const k = rng.pick(['drain', 'stain', 'stain', 'crack', 'crack', 'glyph']); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: decalTexture(k), transparent: true, depthWrite: false, gradientMap: null }));

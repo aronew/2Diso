@@ -340,7 +340,7 @@ export class Game {
     // environmental emitters
     for (const em of this.level.emitters) { if (Math.abs(em.x - pl.pos.x) > 18 || Math.abs(em.z - pl.pos.z) > 18) continue; em.acc += dt;
       if (em.type === 'flame' && em.acc > 0.04) { em.acc = 0; this.fx.p({ x: em.x + (Math.random() - 0.5) * 0.3, y: em.y, z: em.z + (Math.random() - 0.5) * 0.3, vy: 1.6 + Math.random(), vx: (Math.random() - 0.5) * 0.4, life: 0.5, size: 2, size1: 1, drag: 1, c0: [3.2, 1.4, 0.4, 1], c1: [1.2, 0.2, 0.05, 0] }); }
-      if (em.type === 'steam' && em.acc > 0.12) { em.acc = 0; this.fx.smoke(em.x, em.y, em.z, 1, [0.35, 0.38, 0.42], 3, 1.4, 1.2); }
+      if (em.type === 'steam' && em.acc > 0.1) { em.acc = 0; this.fx.smoke(em.x, em.y, em.z, 1, [0.62, 0.66, 0.7], 4, 1.6, 1.3); }
       if (em.type === 'sparks' && em.acc > 0.8 + Math.random()) { em.acc = 0; this.fx.sparks(em.x, em.y, em.z, 5, [1, 0.6, 0.2], 3); } }
     for (const s of this.level.sway) s.rotation.y = Math.sin(this.time * 1.3 + s.id) * 0.12;
     if (this.level.floaters) for (const f of this.level.floaters) f.g.position.y = f.y + Math.sin(this.time * 0.5 + f.ph) * 0.3;

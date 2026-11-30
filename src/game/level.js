@@ -252,16 +252,16 @@ export function buildHubLevel(game, save) {
   for (const [x, z, c] of [[32, 18, 0xffd0a0], [11, 18, 0xffa870], [53, 18, 0x9ae0ff], [11, 32, 0xb8f4e8], [53, 32, 0xffd0a8], [32, 34, 0xffe0c0], [32, 6, 0x9aeeff], [28, 22, 0xffc080], [36, 22, 0xffc080], [32, 39, 0xffe0c0], [11, 22, 0xffb070], [53, 22, 0x9ae0ff]]) game.lights.addStatic(x, 3.2, z, c, 3.4, 12);
   for (const [x, z] of [[26, 17.5], [38, 17.5]]) { R('table', x, z); }
   // wall dressing on every camera-facing wall run
-  const kinds = ['wallPipe', 'screen', 'wallLamp', 'wallVent', 'wallPipe', 'screen'];
+  const kinds = ['wallPipe', 'screen', 'poster', 'wallLamp', 'wallShelf', 'wallVent', 'poster', 'screen', 'wallShelf'];
   const used = new Set(lv.interact.map((it) => Math.floor(it.x) + ',' + Math.floor(it.z)));
   let k = 0;
   for (let z = 1; z < Hd - 1; z++) for (let x = 2; x < Wd - 2; x += 1) {
     if (W.get(x, z) !== T.WALL || W.get(x, z + 1) !== T.FLOOR || W.get(x - 1, z) !== T.WALL || W.get(x + 1, z) !== T.WALL) continue;
-    if ((x + z * 3) % 4 !== 0 || used.has(x + ',' + (z + 1))) continue; R(kinds[k++ % kinds.length], x + 0.5, z + 1.02, 0);
+    if ((x + z * 3) % 3 !== 0 || used.has(x + ',' + (z + 1))) continue; R(kinds[k++ % kinds.length], x + 0.5, z + 1.02, 0);
   }
   for (let x = 1; x < Wd - 1; x++) for (let z = 2; z < Hd - 2; z += 1) {
     if (W.get(x, z) !== T.WALL || W.get(x + 1, z) !== T.FLOOR || W.get(x, z - 1) !== T.WALL || W.get(x, z + 1) !== T.WALL) continue;
-    if ((z + x * 3) % 4 !== 0 || used.has((x + 1) + ',' + z)) continue; R(kinds[k++ % kinds.length], x + 1.02, z + 0.5, Math.PI / 2);
+    if ((z + x * 3) % 3 !== 0 || used.has((x + 1) + ',' + z)) continue; R(kinds[k++ % kinds.length], x + 1.02, z + 0.5, Math.PI / 2);
   }
   // painted deck markings: hangar pad outline + hazard chevrons, walkway lines
   const paint = (x0, z0, w, h, col) => { const m = new THREE.Mesh(new THREE.PlaneGeometry(w, h), toon(col)); m.rotation.x = -Math.PI / 2; m.position.set(x0 + w / 2, 0.006, z0 + h / 2); m.receiveShadow = true; game.scene.add(m); lv.props.push(m); };
@@ -287,6 +287,10 @@ export function buildHubLevel(game, save) {
     for (const [dx, dz] of [[-1, -1], [1, -1], [-1, 0], [0, -1], [0, 0], [1, 0], [-1, 1], [0, 1], [1, 1]]) W.set(40 + dx, 37 + dz, T.LOW);
     game.lights.addStatic(40, 3.2, 37, 0xffd8a0, 3.4, 7); game.lights.addStatic(38.5, 0.8, 37, 0xff8a2a, 1.2, 3, 0.2); }
   for (const [kind, x, z, rot] of [['galley', 24.8, 21.6], ['bookshelf', 22.6, 15.8, Math.PI / 2], ['plant', 22.5, 12.5], ['plant', 41.5, 12.5], ['crate', 23.5, 21.5], ['barrel', 40.5, 23.5], ['stool', 29.5, 21.5], ['stool', 34.5, 21.5], ['table', 32, 21.5], ['console', 41.5, 14.5, -Math.PI / 2], ['cables', 26.5, 23.5, 0.6]]) R(kind, x, z, rot);
+  { const rugTex = (() => { const c = document.createElement('canvas'); c.width = 64; c.height = 32; const q = c.getContext('2d'); q.fillStyle = '#4a2c24'; q.fillRect(0, 0, 64, 32); q.fillStyle = '#6a3e2c'; q.fillRect(2, 2, 60, 28); q.fillStyle = '#b8862a'; for (let i = 0; i < 64; i += 4) { q.fillRect(i, 4, 2, 1); q.fillRect(i + 2, 27, 2, 1); } q.fillStyle = '#2c4a52'; q.fillRect(8, 9, 48, 14); q.fillStyle = '#c8a060'; q.fillRect(30, 12, 4, 8); q.fillRect(26, 15, 12, 2);
+      const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; })();
+    for (const [rx, rz] of [[26, 17.5], [38, 17.5]]) { const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), toon(0xffffff, { map: rugTex })); rug.rotation.x = -Math.PI / 2; rug.position.set(rx, 0.006, rz); rug.receiveShadow = true; game.scene.add(rug); lv.props.push(rug); } }
+  for (const [ax, az] of [[26, 17.5], [38, 17.5], [24.8, 21.6]]) game.lights.addStatic(ax, 1.6, az, 0xffb878, 2.2, 4.5, 0.08);
   const puddle = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), toon(0x0c1016)); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(x, 0.007, z); game.scene.add(m); lv.props.push(m); };
   puddle(26.5, 38.5, 0.7); puddle(37.5, 31.5, 0.5); puddle(54.5, 21.5, 0.6); puddle(8.5, 20.5, 0.5);
   lv.spawn = { x: 32, z: 30 };
