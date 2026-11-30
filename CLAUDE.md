@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 10 | FAIL (narrow) | 8–9 | Blink fixed, mess hall lived-in. Majors: floor monotony, same-type enemies merging. Critic: fixing these 'would likely push it over the bar' |
 | 9 | FAIL | 7–9 (Rook 9, combat readability 9) | **No criticals left.** Kharon red confirmed fixed. Majors: blink destination overlaps its departure ring or a pillar, hub density below Eastward, golem-overlap seam unverified |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
@@ -151,7 +152,16 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 ### Open items: visual
 
-**Round-10 fixes are pushed and awaiting review.**
+**Round-11 fixes are pushed and awaiting review.**
+
+- **Floor macro-variation:** per-tile vertex colour (`World.floorShade`) gives noise zones (cool grating fields, warm worn plates), worn traffic lanes and edge grime near walls.
+- **Decals:** density raised to 1 per 12 tiles.
+- **Enemy separation:** same-type steering push ×5 within radius + 0.75, plus a hard positional separation (`Enemy.separate`).
+- **Marrow:** every combat room is guaranteed 2 braziers.
+- **Shadows:** bias raised further, to -0.003 / 0.14.
+- **Mess hall:** lower-left props added.
+
+**Round-10 fixes (earlier, reviewed):**
 
 - **Blink:** destinations now reject colliders and anything within 3 boss radii of the departure point. The departure ring is dim and short; the destination telegraph is bright.
 - **Mess hall:**

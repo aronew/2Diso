@@ -1,6 +1,7 @@
 import * as THREE from 'three';
 import { floorTexture, wallTexture, plateTexture, solidNoise } from '../render/textures.js';
 import { toon, glow } from '../render/materials.js';
+import { fbm } from '../core/rng.js';
 // Tile grid world: geometry is generated from the grid as merged quads with world-space UVs.
 export const T = { VOID: 0, FLOOR: 1, WALL: 2, LOW: 3, DOOR: 4, HAZARD: 5, BRIDGE: 6 };
 export const WALL_H = 2.6, LOW_H = 0.55, CLIFF = 5;
@@ -9,7 +10,7 @@ class QuadBuf {
   constructor() { this.pos = []; this.nor = []; this.uv = []; this.col = []; }
   quad(a, b, c, d, n, uvs, shade = 1) {
     for (const [p, t] of [[a, uvs[0]], [b, uvs[1]], [c, uvs[2]], [a, uvs[0]], [c, uvs[2]], [d, uvs[3]]]) {
-      this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.uv.push(t[0], t[1]); this.col.push(shade, shade, shade);
+      this.pos.push(p[0], p[1], p[2]); this.nor.push(n[0], n[1], n[2]); this.uv.push(t[0], t[1]); if (Array.isArray(shade)) this.col.push(shade[0], shade[1], shade[2]); else this.col.push(shade, shade, shade);
     }
   }
   geo() { const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(this.pos, 3)); g.setAttribute('normal', new THREE.Float32BufferAttribute(this.nor, 3)); g.setAttribute('uv', new THREE.Float32BufferAttribute(this.uv, 2)); g.setAttribute('color', new THREE.Float32BufferAttribute(this.col, 3)); g.computeBoundingSphere(); return g; }
@@ -60,6 +61,15 @@ export class World {
   }
   los(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.01) return true; return this.raycast(ax, az, dx / L, dz / L, L) >= L - 0.01; }
 
+  // macro floor variation: material zones from low-frequency noise, worn traffic lanes, grime at wall edges
+  floorShade(x, z) {
+    const n = fbm(x * 0.085, z * 0.085, this.seed + 91, 3), lane = Math.abs(fbm(x * 0.05, z * 0.05, this.seed + 7, 2) - 0.5);
+    let c = n < 0.4 ? [0.8, 0.83, 0.88] : n > 0.6 ? [1.07, 1.03, 0.96] : [0.96, 0.96, 0.96];
+    if (lane < 0.035) c = c.map((v) => v * 1.12);
+    let wall1 = false, wall2 = false;
+    for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const t = this.get(x + dx, z + dz); if (t === T.WALL) { if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) wall1 = true; else wall2 = true; } }
+    const k = wall1 ? 0.7 : wall2 ? 0.86 : 1; return c.map((v) => Math.round(v * k * 20) / 20);
+  }
   build(opts = {}) {
     const pal = this.pal, s = this.seed;
     const tex = {
@@ -82,7 +92,7 @@ export class World {
       if (t === T.FLOOR || t === T.DOOR || t === T.HAZARD || t === T.BRIDGE) {
         const tg = this.tag[this.idx(x, z)]; const fb = t === T.HAZARD ? B.hazard : (tg & 1) ? B.floor2 : (tg >= 0 && ((tg >> 1) % 3) === 2) ? B.floor3 : B.floor;
         const y = t === T.HAZARD ? -0.08 : 0;
-        fb.quad([x, y, z], [x, y, z1], [x1, y, z1], [x1, y, z], [0, 1, 0], [[x * U, z * U], [x * U, z1 * U], [x1 * U, z1 * U], [x1 * U, z * U]]);
+        fb.quad([x, y, z], [x, y, z1], [x1, y, z1], [x1, y, z], [0, 1, 0], [[x * U, z * U], [x * U, z1 * U], [x1 * U, z1 * U], [x1 * U, z * U]], this.floorShade(x, z));
         // cliff sides facing camera (+x / +z) when neighbour is void
         if (this.get(x + 1, z) === T.VOID) B.rock.quad([x1, y, z1], [x1, -CLIFF, z1], [x1, -CLIFF, z], [x1, y, z], [1, 0, 0], [[z1 * U * 2, 0], [z1 * U * 2, -CLIFF * U * 2], [z * U * 2, -CLIFF * U * 2], [z * U * 2, 0]]);
         if (this.get(x, z + 1) === T.VOID) B.rock.quad([x, y, z1], [x, -CLIFF, z1], [x1, -CLIFF, z1], [x1, y, z1], [0, 0, 1], [[x * U * 2, 0], [x * U * 2, -CLIFF * U * 2], [x1 * U * 2, -CLIFF * U * 2], [x1 * U * 2, 0]]);
@@ -125,8 +135,10 @@ export class World {
     const mats = {
       floor: toon(0xffffff, { map: tex.floor }), floor2: toon(0xffffff, { map: tex.floor2 }), floor3: toon(0xe8e4dc, { map: tex.floor3 }), wall: toon(0xffffff, { map: tex.wall }),
       cap: toon(0xffffff, { map: tex.cap }), rock: toon(0x8a8a9a, { map: tex.rock }), low: toon(0xd0c8c0, { map: tex.wall }),
+      _vc: null,
       hazard: new THREE.MeshBasicMaterial({ map: tex.hazard, color: new THREE.Color(2.2, 1.3, 0.8) }), trim: glow(pal.accent, 1.4),
     };
+    for (const k of ['floor', 'floor2', 'floor3']) { mats[k] = mats[k].clone(); mats[k].vertexColors = true; }
     for (const k of Object.keys(B)) {
       if (!B[k].pos.length) continue;
       const m = new THREE.Mesh(B[k].geo(), mats[k]); m.receiveShadow = k !== 'trim' && k !== 'hazard'; m.castShadow = k === 'wall' || k === 'cap' || k === 'low';

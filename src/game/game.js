@@ -35,7 +35,7 @@ export class Game {
     // persistent scene lighting
     this.hemi = new THREE.HemisphereLight(0x2a3a5c, 0x0a0c12, 0.9); this.scene.add(this.hemi);
     this.sun = new THREE.DirectionalLight(0x9ab8ff, 0.6); this.sun.castShadow = true; this.sun.shadow.mapSize.set(2048, 2048);
-    const sc = this.sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 80; this.sun.shadow.bias = -0.0025; this.sun.shadow.normalBias = 0.09;
+    const sc = this.sun.shadow.camera; sc.left = -22; sc.right = 22; sc.top = 22; sc.bottom = -22; sc.near = 1; sc.far = 80; this.sun.shadow.bias = -0.003; this.sun.shadow.normalBias = 0.14;
     this.scene.add(this.sun); this.scene.add(this.sun.target);
     this.lights = new LightPool(this.scene, 14);
     this.backdrop = new THREE.Group(); this.scene.add(this.backdrop); this.buildBackdrop();
