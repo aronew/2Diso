@@ -143,12 +143,12 @@ export class Enemy {
     let dirx = tx - this.pos.x, dirz = tz - this.pos.z; const L = Math.hypot(dirx, dirz) || 1; dirx /= L; dirz /= L;
     if (!this.def.flying && !this.g.world.los(this.pos.x, this.pos.z, tx, tz)) { const f = this.g.flowDir(this.pos.x, this.pos.z); if (f) { dirx = f.x; dirz = f.z; } }
     // separation
-    for (const o of this.g.enemies) { if (o === this || o.dead) continue; const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz); const min = this.radius + o.radius + 0.75; if (od < min && od > 0.001) { const push = (min - od) * (o.type === this.type ? 5 : 3); dirx += ox / od * push; dirz += oz / od * push; } }
+    for (const o of this.g.enemies) { if (o === this || o.dead) continue; const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz); const min = this.radius + o.radius + 0.75; if (od < min && od > 0.001) { const push = (min - od) * (o.type === this.type ? 5 : 3); const sd = (ox - oz) * 0.7071, sgn = Math.abs(sd) > 0.05 ? Math.sign(sd) : (this.yawJit > 0 ? 1 : -1); const sx = 0.7071 * sgn, sz = -0.7071 * sgn; dirx += (ox / od * 0.3 + sx * 0.7) * push; dirz += (oz / od * 0.3 + sz * 0.7) * push; } }
     const l2 = Math.hypot(dirx, dirz) || 1;
     this.vel.x += (dirx / l2 * speed - this.vel.x) * Math.min(1, accel * sdt); this.vel.z += (dirz / l2 * speed - this.vel.z) * Math.min(1, accel * sdt);
   }
   face(a, sdt, k = 10) { let d = Math.atan2(Math.sin(a - this.facing), Math.cos(a - this.facing)); this.facing += d * Math.min(1, k * sdt); }
-  separate(dt) { for (const o of this.g.enemies) { if (o === this || o.dead || this.boss || o.boss) continue; const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz) || 0.001, min = (this.radius + o.radius) * 0.95; if (od < min) { const k = (min - od) * 0.5 * Math.min(1, dt * 12); this.g.world.moveCircle(this.pos, ox / od * k, oz / od * k, this.radius * 0.9); } } }
+  separate(dt) { for (const o of this.g.enemies) { if (o === this || o.dead || this.boss || o.boss) continue; const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz) || 0.001, min = (this.radius + o.radius) * 0.95; if (od < min) { const k = (min - od) * 0.5 * Math.min(1, dt * 12); const sd = (ox - oz) * 0.7071, sgn = Math.abs(sd) > 0.05 ? Math.sign(sd) : (this.yawJit > 0 ? 1 : -1); this.g.world.moveCircle(this.pos, (ox / od * 0.3 + 0.7071 * sgn * 0.7) * k, (oz / od * 0.3 - 0.7071 * sgn * 0.7) * k, this.radius * 0.9); } } }
   move(dt) { this.separate(dt); const r = this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius * 0.9); if (r.hitX) this.vel.x *= -0.3; if (r.hitZ) this.vel.z *= -0.3; }
   telegraph(o) { return this.g.telegraph({ owner: this, ...o }); }
   shoot(a, speed, opts = {}) {

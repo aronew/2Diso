@@ -12,6 +12,9 @@ function decalTexture(kind) {
   const px = (a, b, col) => { x.fillStyle = col; x.fillRect(a, b, 1, 1); };
   if (kind === 'drain') { x.fillStyle = '#16181c'; x.fillRect(4, 4, 24, 24); x.fillStyle = '#4a4e56'; x.fillRect(4, 4, 24, 2); x.fillRect(4, 4, 2, 24); for (let i = 8; i < 26; i += 4) { x.fillStyle = '#05060a'; x.fillRect(7, i, 18, 2); x.fillStyle = '#5a6068'; x.fillRect(7, i + 2, 18, 1); } }
   else if (kind === 'stain') { for (let i = 0; i < 260; i++) { const a = Math.random() * 6.28, r = Math.pow(Math.random(), 0.6) * 13; px(16 + Math.cos(a) * r | 0, 16 + Math.sin(a) * r * 0.8 | 0, `rgba(10,8,8,${0.35 + Math.random() * 0.3})`); } }
+  else if (kind === 'tyre') { for (const yy of [9, 21]) for (let i = 0; i < 32; i++) { if (Math.random() < 0.85) { px(i, yy + (Math.sin(i * 0.3) * 1 | 0), 'rgba(8,8,10,0.6)'); px(i, yy + 1 + (Math.sin(i * 0.3) * 1 | 0), 'rgba(8,8,10,0.45)'); } if (i % 3 === 0) px(i, yy + 2, 'rgba(8,8,10,0.4)'); } }
+  else if (kind === 'tape') { for (let i = 0; i < 32; i++) for (let j = 13; j < 19; j++) px(i, j, ((i + j) >> 2) % 2 ? 'rgba(200,150,40,0.95)' : 'rgba(20,20,20,0.9)'); for (let i = 0; i < 18; i++) px(Math.random() * 32 | 0, 13 + (Math.random() * 6 | 0), 'rgba(40,40,40,0.8)'); }
+  else if (kind === 'fluid') { for (let i = 0; i < 300; i++) { const a = Math.random() * 6.28, r = Math.pow(Math.random(), 0.7) * 12; px(16 + Math.cos(a) * r * 1.2 | 0, 16 + Math.sin(a) * r * 0.7 | 0, Math.random() < 0.15 ? 'rgba(90,200,210,0.5)' : 'rgba(6,14,18,0.55)'); } }
   else if (kind === 'crack') { let a = 3, b = 16; for (let i = 0; i < 40; i++) { px(a, b, 'rgba(0,0,0,0.85)'); px(a + 1, b, 'rgba(255,240,220,0.18)'); a++; b += Math.random() < 0.5 ? (Math.random() < 0.5 ? -1 : 1) : 0; if (a > 29) break; if (Math.random() < 0.15) { let a2 = a, b2 = b; for (let k = 0; k < 8; k++) { px(a2, b2, 'rgba(0,0,0,0.7)'); a2++; b2 += Math.random() < 0.6 ? 1 : 0; } } } }
   else { x.strokeStyle = 'rgba(0,0,0,0.6)'; x.lineWidth = 1; x.beginPath(); x.arc(16, 16, 11, 0, 6.28); x.stroke(); x.beginPath(); x.arc(16, 16, 6, 0, 6.28); x.stroke(); for (let i = 0; i < 8; i++) { const a = i / 8 * 6.28; x.fillStyle = 'rgba(0,0,0,0.6)'; x.fillRect(16 + Math.cos(a) * 8.5 | 0, 16 + Math.sin(a) * 8.5 | 0, 2, 2); } }
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return (decalTex[kind] = t);
@@ -38,7 +41,7 @@ export function makeProp(kind, pal, rng) {
     case 'brazier': {
       g.add(cyl(0.35, 0.25, 0.7, 6, metalD, 0, 0.35, 0)); g.add(cyl(0.45, 0.32, 0.25, 6, metal, 0, 0.8, 0));
       g.add(glowOnly(cyl(0.3, 0.3, 0.1, 6, glow(0xff8a2a, 3.2), 0, 0.93, 0)));
-      out.light = { y: 1.3, color: 0xff9a4a, intensity: 3.2, dist: 6.5, flicker: 0.3 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break;
+      out.light = { y: 1.5, color: 0xff9a4a, intensity: pal.key === 'marrow' ? 4.2 : 3.2, dist: pal.key === 'marrow' ? 10 : 6.5, flicker: 0.3 }; out.emit = { type: 'flame', y: 1.0 }; out.block = 1; break;
     }
     case 'console': {
       g.add(box(0.9, 0.8, 0.5, metalD, 0, 0.4, 0)); const top = box(0.9, 0.1, 0.6, metal, 0, 0.85, 0.05); top.rotation.x = -0.4; g.add(top);
@@ -175,7 +178,7 @@ export function makeProp(kind, pal, rng) {
       for (let r2 = 0; r2 < 3; r2++) for (let i = 0; i < 7; i++) { const hgt = rng.range(0.32, 0.48); g.add(box(0.16, hgt, 0.34, toon(rng.pick(cols)), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt / 2, 0.04)); g.add(box(0.17, 0.035, 0.35, toon(0xe8dcc0), -0.6 + i * 0.2, 0.32 + r2 * 0.6 + hgt * 0.7, 0.045)); }
       g.add(glowOnly(box(0.12, 0.12, 0.12, glow(0x5ce6ff, 2.5), 0.6, 1.62, 0.18))); out.light = { y: 1.6, color: 0x5ce6ff, intensity: 0.8, dist: 2.5 }; out.block = 1; break; }
     case 'landingLight': { g.add(box(0.3, 0.1, 0.3, metalD, 0, 0.05, 0)); out.blink = glowOnly(box(0.16, 0.08, 0.16, glow(0xff9a3c, 3), 0, 0.12, 0)); g.add(out.blink); break; }
-    case 'floorDecal': { const k = rng.pick(['drain', 'stain', 'stain', 'crack', 'crack', 'glyph']); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: decalTexture(k), transparent: true, depthWrite: false, gradientMap: null }));
+    case 'floorDecal': { const k = pal.decals ? rng.pick(pal.decals) : rng.pick(['drain', 'stain', 'stain', 'crack', 'crack', 'glyph']); const m = new THREE.Mesh(new THREE.PlaneGeometry(1, 1), new THREE.MeshToonMaterial({ map: decalTexture(k), transparent: true, depthWrite: false, gradientMap: null }));
       m.rotation.x = -Math.PI / 2; m.position.y = 0.008 + rng.next() * 0.002; m.receiveShadow = true; const sc = k === 'drain' ? 0.9 : rng.range(0.8, 1.6); m.scale.set(sc, sc, 1); g.add(m); break; }
     case 'skeleton': { // dead colonist remains with emergency beacon
       const bone = toon(0xb8b0a0);

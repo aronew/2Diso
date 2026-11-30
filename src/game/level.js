@@ -291,6 +291,8 @@ export function buildHubLevel(game, save) {
       const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; })();
     for (const [rx, rz] of [[26, 17.5], [38, 17.5]]) { const rug = new THREE.Mesh(new THREE.PlaneGeometry(4.2, 2.6), toon(0xffffff, { map: rugTex })); rug.rotation.x = -Math.PI / 2; rug.position.set(rx, 0.006, rz); rug.receiveShadow = true; game.scene.add(rug); lv.props.push(rug); } }
   for (const [ax, az] of [[26, 17.5], [38, 17.5], [24.8, 21.6]]) game.lights.addStatic(ax, 1.6, az, 0xffb878, 2.2, 4.5, 0.08);
+  { const hubPal = { ...pal, decals: ['tyre', 'tape', 'fluid', 'stain', 'drain', 'crack'] }; const dr = new RNG(991);
+    for (let i = 0; i < 70; i++) { const x = dr.int(2, Wd - 3), z = dr.int(2, Hd - 3); if (W.get(x, z) !== T.FLOOR) continue; const pr = makeProp('floorDecal', hubPal, dr); pr.obj.position.set(x + 0.5, 0, z + 0.5); pr.obj.rotation.y = dr.int(0, 3) * Math.PI / 2; game.scene.add(pr.obj); lv.props.push(pr.obj); } }
   const puddle = (x, z, r) => { const m = new THREE.Mesh(new THREE.CircleGeometry(r, 8), toon(0x0c1016)); m.rotation.x = -Math.PI / 2; m.scale.y = 0.6; m.position.set(x, 0.007, z); game.scene.add(m); lv.props.push(m); };
   puddle(26.5, 38.5, 0.7); puddle(37.5, 31.5, 0.5); puddle(54.5, 21.5, 0.6); puddle(8.5, 20.5, 0.5);
   lv.spawn = { x: 32, z: 30 };

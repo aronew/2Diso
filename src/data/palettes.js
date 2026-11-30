@@ -26,6 +26,7 @@ export const PAL = {
     void: 0x010406, shadow: 0x041420, mist: 0x0f3a48, mistAmt: 0.35, lightA: 0x5ce6ff, lightB: 0xb48cff, clear: 0x01070b,
   },
   marrow: {
+    key: 'marrow',
     name: 'Cinder Marrow', sub: 'The Foundry Throne',
     floor: [0x141518, 0x202226, 0x2e3036, 0x3e4148, 0x52565e, 0x6c7078],
     wall: [0x0c0d10, 0x16171b, 0x212328, 0x2e3036, 0x3e4148, 0x565a62],

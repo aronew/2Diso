@@ -64,14 +64,15 @@ export class World {
   // macro floor variation: material zones from low-frequency noise, worn traffic lanes, grime at wall edges
   floorShade(x, z) {
     const n = fbm(x * 0.085, z * 0.085, this.seed + 91, 3), lane = Math.abs(fbm(x * 0.05, z * 0.05, this.seed + 7, 2) - 0.5);
-    let c = n < 0.4 ? [0.8, 0.83, 0.88] : n > 0.6 ? [1.07, 1.03, 0.96] : [0.96, 0.96, 0.96];
-    if (lane < 0.035) c = c.map((v) => v * 1.12);
+    const P = this.plateFloor; // ship decks are dark navy: zones need stronger value + hue shifts to read
+    let c = n < 0.4 ? (P ? [0.74, 0.92, 0.98] : [0.8, 0.83, 0.88]) : n > 0.6 ? (P ? [1.16, 1.1, 1.0] : [1.07, 1.03, 0.96]) : [0.97, 0.97, 0.97];
+    if (lane < 0.035) c = P ? [1.22, 1.12, 1.0] : c.map((v) => v * 1.12);
     let wall1 = false, wall2 = false;
     for (let dz = -2; dz <= 2; dz++) for (let dx = -2; dx <= 2; dx++) { const t = this.get(x + dx, z + dz); if (t === T.WALL) { if (Math.abs(dx) <= 1 && Math.abs(dz) <= 1) wall1 = true; else wall2 = true; } }
     const k = wall1 ? 0.7 : wall2 ? 0.86 : 1; return c.map((v) => Math.round(v * k * 20) / 20);
   }
   build(opts = {}) {
-    const pal = this.pal, s = this.seed;
+    const pal = this.pal, s = this.seed; this.plateFloor = !!opts.plate;
     const tex = {
       floor: opts.plate ? plateTexture(pal, s + 1) : floorTexture(pal, s + 1, 'slab'),
       floor3: floorTexture(pal, s + 11, opts.plate ? 'grate' : 'slab'),

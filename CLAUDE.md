@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 11 | FAIL (closest yet) | 8–9 (pixel, Rook, combat readability, UI at 9) | Stipple fixed; Kharon 'reference-grade'. Path to all-9 given: hub/lab floor contrast, sideways enemy spread, wider Marrow pools, signature hit smear |
 | 10 | FAIL (narrow) | 8–9 | Blink fixed, mess hall lived-in. Majors: floor monotony, same-type enemies merging. Critic: fixing these 'would likely push it over the bar' |
 | 9 | FAIL | 7–9 (Rook 9, combat readability 9) | **No criticals left.** Kharon red confirmed fixed. Majors: blink destination overlaps its departure ring or a pillar, hub density below Eastward, golem-overlap seam unverified |
 
@@ -152,7 +153,15 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 ### Open items: visual
 
-**Round-11 fixes are pushed and awaiting review.**
+**Round-12 fixes are pushed and awaiting review.**
+
+- **Plate decks** (hub and lab): stronger, hue-shifted zones (cool teal fields, warm worn lanes).
+- **Hub decals:** 70 of them (tyre marks, hazard tape, fluid stains, stains, drains, cracks), using `pal.decals`.
+- **Enemy separation:** biased 70% along the screen-horizontal axis `(1,0,-1)/√2`, so bodies spread sideways rather than stacking in depth.
+- **Marrow braziers:** intensity 4.2, radius 10.
+- **Hit smear:** `Game.hitSmear()` is a signature effect: a 90ms crescent on crits, heavies and melee, plus a directional crit spark burst.
+
+**Round-11 fixes (reviewed):**
 
 - **Floor macro-variation:** per-tile vertex colour (`World.floorShade`) gives noise zones (cool grating fields, warm worn plates), worn traffic lanes and edge grime near walls.
 - **Decals:** density raised to 1 per 12 tiles.
