@@ -247,10 +247,12 @@ export class Game {
     this.slashes.push({ mesh: m, t: 0, life: 0.16, follow: this.player });
   }
   hitSmear(x, y, z, ang, s, crit) { // signature impact: a crescent smear across the hit direction, 2-3 frames
-    this.smearGeo ||= (() => { const g = new THREE.RingGeometry(0.28, 0.5, 10, 1, -1.0, 2.0); g.rotateX(-Math.PI / 2); return g; })();
-    const m = new THREE.Mesh(this.smearGeo, glow(crit ? 0xfff0c0 : 0xffc070, 2.8, { transparent: true, opacity: 1, additive: true, side: THREE.DoubleSide }));
+    // thin arc (2-3 native px) at the enemy's surface; colour kept below the bloom threshold so it never blows out
+    this.smearGeo ||= (() => { const g = new THREE.RingGeometry(0.42, 0.5, 12, 1, -0.75, 1.5); g.rotateX(-Math.PI / 2); return g; })();
+    const m = new THREE.Mesh(this.smearGeo, glow(crit ? 0xfff0b4 : 0xffc878, 0.95, { transparent: true, opacity: 0.8, additive: true, side: THREE.DoubleSide }));
+    x -= Math.cos(ang) * 0.35; z -= Math.sin(ang) * 0.35; s = Math.min(s, 1);
     m.position.set(x, y, z); m.rotation.y = -ang; m.rotation.z = (Math.random() - 0.5) * 0.6; m.scale.setScalar(s); m.layers.set(1); m.renderOrder = 25; this.scene.add(m); (this.smears ||= []).push({ m, t: 0, s });
-    if (crit) for (let i = 0; i < 4; i++) this.fx.p({ x, y, z, vx: Math.cos(ang + (Math.random() - 0.5) * 0.8) * 9, vz: Math.sin(ang + (Math.random() - 0.5) * 0.8) * 9, vy: Math.random() * 2, life: 0.1, size: 2, size1: 1, drag: 6, c0: [3, 2.6, 1.6, 1], c1: [1.5, 0.8, 0.2, 0] });
+    if (crit) for (let i = 0; i < 4; i++) this.fx.p({ x, y, z, vx: Math.cos(ang + Math.PI + (Math.random() - 0.5) * 0.9) * 7, vz: Math.sin(ang + Math.PI + (Math.random() - 0.5) * 0.9) * 7, vy: Math.random() * 2, life: 0.09, size: 1, drag: 6, c0: [1.1, 1.0, 0.7, 1], c1: [0.8, 0.4, 0.1, 0] }); // sparks fly back toward the attacker, off the body
   }
   spawnMine(x, z, vx, vz, dmg) { while (this.mines.length >= 2) { const o = this.mines.shift(); this.scene.remove(o.mesh); } const m = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), glow(0xb48cff, 3)); m.position.set(x, 0.6, z); this.scene.add(m); this.mines.push({ x, z, vx, vz, dmg, t: 0, mesh: m, tick: 0 }); }
   beamFx(x, y, z, a, len, col, cont = false) {
@@ -341,7 +343,7 @@ export class Game {
     if (this.run?.mods.relayDash && pl.dashing && !pl.relayUsed && this.time > (pl.relayCd || 0)) for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < e.radius + 0.5) { pl.relayUsed = true; pl.relayCd = this.time + 0.7; pl.dashCharges = Math.min(TUNING.dashCharges, pl.dashCharges + 1); this.popText(pl.pos.x, pl.pos.z, 'RELAY', '#5ce6ff'); break; }
     if (this.run?.mods.staticDash && pl.dashing) for (const e of this.enemies) if (!e.dead && !e.status.shock && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < 1.4) e.applyStatus('shock');
     for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x, 0.65, s.follow.pos.z); s.mesh.material.opacity = 0.9 * (1 - u); s.mesh.scale.x = s.mesh.scale.y = 0.85 + u * 0.3; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); this.slashes.splice(i, 1); } }
-    if (this.smears) for (let i = this.smears.length - 1; i >= 0; i--) { const s = this.smears[i]; s.t += dt; const u = s.t / 0.09; s.m.material.opacity = 1 - u; s.m.scale.setScalar(s.s * (1 + u * 0.6)); if (u >= 1) { this.scene.remove(s.m); s.m.material.dispose(); this.smears.splice(i, 1); } }
+    if (this.smears) for (let i = this.smears.length - 1; i >= 0; i--) { const s = this.smears[i]; s.t += dt; const u = s.t / 0.09; s.m.material.opacity = 0.8 * (1 - u); s.m.scale.setScalar(s.s * (1 + u * 0.6)); if (u >= 1) { this.scene.remove(s.m); s.m.material.dispose(); this.smears.splice(i, 1); } }
     for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); } }
     // barrels can be shot
     if (this.level) for (const it of this.level.interact) if (it.kind === 'barrel' && !it.used) for (const p of this.proj.list) if (p.team === 'player' && Math.hypot(p.x - it.x, p.z - it.z) < 0.5) { this.detonateBarrel(it); p.t = 99; }

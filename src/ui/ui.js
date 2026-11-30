@@ -318,7 +318,9 @@ export class GameUI {
     labels.sort((p, q) => q.y - p.y); const placed = [];
     for (const L of labels) { for (let guard = 0; guard < 12; guard++) { const hit = placed.find((P) => L.x < P.x + P.w + 2 && L.x + L.w + 2 > P.x && L.y < P.y + P.h && L.y + L.h > P.y); if (!hit) break; L.y = hit.y - L.h; }
       for (const [rx, ry, rw, rh] of this.hudRects()) if (L.x + L.w > rx - 4 && L.x < rx + rw + 4 && L.y + L.h > ry - 2 && L.y < ry + rh + 2) L.y = ry + rh + 4;
-      placed.push(L); x.globalAlpha = L.a; font.draw(x, L.txt, L.x, L.y, L.t.col, L.sc, 'left'); x.globalAlpha = 1; }
+      placed.push(L); const al = L.a > 0.35 ? 1 : L.a / 0.35; x.globalAlpha = al; // full alpha until the final fade
+      x.fillStyle = '#05060c'; for (const [ox, oy] of [[-1, 0], [1, 0], [0, -1], [0, 1]]) font.draw(x, L.txt, L.x + ox, L.y + oy, '#05060c', L.sc, 'left', null); // 1px dark outline
+      font.draw(x, L.txt, L.x, L.y, L.t.col, L.sc, 'left', null); x.globalAlpha = 1; }
     // enemy health pips for damaged enemies
     for (const e of g.enemies) { if (e.dead || e.boss || e.hp >= e.maxHp) continue; v.set(e.pos.x, 1.2 + e.hover + e.radius * 1.2, e.pos.z); const s = g.iso.toScreen(v); const w = Math.round(14 + e.radius * 14); this.bar(Math.round(s.x - w / 2), Math.round(s.y - 6), w, 2, e.hp / e.maxHp, e.elite ? '#ffd36a' : '#ff4a2a', '#200808');
       let sx = Math.round(s.x - w / 2); for (const k of Object.keys(e.status)) { x.fillStyle = { burn: '#ff9a3c', shock: '#5ce6ff', corrode: '#7cf2a0', chill: '#c0f0ff' }[k]; x.fillRect(sx, Math.round(s.y - 11), 3, 3); sx += 4; } }

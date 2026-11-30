@@ -91,7 +91,8 @@ export class World {
       const t = this.get(x, z); if (t === T.VOID) continue;
       const x1 = x + 1, z1 = z + 1;
       if (t === T.FLOOR || t === T.DOOR || t === T.HAZARD || t === T.BRIDGE) {
-        const tg = this.tag[this.idx(x, z)]; const fb = t === T.HAZARD ? B.hazard : (tg & 1) ? B.floor2 : (tg >= 0 && ((tg >> 1) % 3) === 2) ? B.floor3 : B.floor;
+        const tg = this.tag[this.idx(x, z)]; let fb = t === T.HAZARD ? B.hazard : (tg & 1) ? B.floor2 : (tg >= 0 && ((tg >> 1) % 3) === 2) ? B.floor3 : B.floor;
+        if (this.plateFloor && t !== T.HAZARD) { const zn = fbm(x * 0.085, z * 0.085, this.seed + 91, 3), ln = Math.abs(fbm(x * 0.05, z * 0.05, this.seed + 7, 2) - 0.5); fb = ln < 0.04 ? B.floor3 : zn < 0.42 ? B.floor2 : B.floor; } // ship decks: zones swap material, not just tint
         const y = t === T.HAZARD ? -0.08 : 0;
         fb.quad([x, y, z], [x, y, z1], [x1, y, z1], [x1, y, z], [0, 1, 0], [[x * U, z * U], [x * U, z1 * U], [x1 * U, z1 * U], [x1 * U, z * U]], this.floorShade(x, z));
         // cliff sides facing camera (+x / +z) when neighbour is void
@@ -140,6 +141,7 @@ export class World {
       hazard: new THREE.MeshBasicMaterial({ map: tex.hazard, color: new THREE.Color(2.2, 1.3, 0.8) }), trim: glow(pal.accent, 1.4),
     };
     for (const k of ['floor', 'floor2', 'floor3']) { mats[k] = mats[k].clone(); mats[k].vertexColors = true; }
+    if (opts.plate) { mats.floor2.color.setRGB(0.72, 1.0, 1.12); mats.floor3.color.setRGB(1.55, 1.42, 1.22); } // teal grating fields / worn bright traffic lanes
     for (const k of Object.keys(B)) {
       if (!B[k].pos.length) continue;
       const m = new THREE.Mesh(B[k].geo(), mats[k]); m.receiveShadow = k !== 'trim' && k !== 'hazard'; m.castShadow = k === 'wall' || k === 'cap' || k === 'low';
