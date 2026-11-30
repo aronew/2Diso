@@ -111,7 +111,7 @@ The game draws low-poly 3D at a **640×360** logical resolution (plus a 2px marg
 - **Bosses:** 3, each with an attack pool, a phase transition at 55% HP, and `resetAttackPose()`.
 - **Dungeons:** generated purely in `dungeon.js` (deterministic, validated, role quotas per wave). There are 25 fragments in 5 Echoes, including duos.
 
-## 4. Review loop status (after round 15; round-16 fixes pushed, review pending)
+## 4. Review loop status (visual critic PASS on stills at round 16; gameplay critic PASS at round 3)
 
 The critics are background subagents, so their IDs don't survive a new session. To continue, spawn fresh critics with the prompt templates below and point them at earlier screenshot folders for before/after.
 
@@ -140,6 +140,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
 | 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
 | 15 | FAIL (narrow) | nine criteria at 9, Cohesion 8 | Crit arc 'a genuine signature effect'. Only boss surface detail left; the cause was a bug (below) |
+| 16 | **PASS** (stills only) | all ten at 9 | Boss detail confirmed (Vargas torso fine detail 0.742, above the lab Warden's 0.49). Critic's caveats: **still frames only, so animation and shimmer are unassessed**; not blind; marketing screenshots. Minors: uniform 2×2 boss panel grid, smooth Archivist robe, hub prop density, no motion review yet |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
 
@@ -294,4 +295,4 @@ These are all coherent but thin, so expanding them is fair game:
 
 Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-**Pending:** the round-16 visual review. The critic subagent hit a usage limit. Re-send it the `r19/` captures, or re-capture them into a new folder, with the round-16 change list from "Open items: visual".
+**Status:** the visual critic gave a PASS on stills at round 16, and the gameplay critic a PASS at round 3. **Next:** a motion and animation review, which has never been done. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
