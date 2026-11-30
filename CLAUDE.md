@@ -111,7 +111,7 @@ The game draws low-poly 3D at a **640×360** logical resolution (plus a 2px marg
 - **Bosses:** 3, each with an attack pool, a phase transition at 55% HP, and `resetAttackPose()`.
 - **Dungeons:** generated purely in `dungeon.js` (deterministic, validated, role quotas per wave). There are 25 fragments in 5 Echoes, including duos.
 
-## 4. Review loop status (after round 9; round-10 fixes pushed)
+## 4. Review loop status (after round 15; round-16 fixes pushed, review pending)
 
 The critics are background subagents, so their IDs don't survive a new session. To continue, spawn fresh critics with the prompt templates below and point them at earlier screenshot folders for before/after.
 
@@ -133,13 +133,13 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
-| 15 | FAIL (narrow) | 9×9 + Cohesion 8 | Crit arc 'a genuine signature effect'. Only boss surface detail left; the cause was a bug (below) |
-| 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
-| 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
-| 12 | FAIL (regression) | 6–9 | The new hit smear bloomed into a white blob that erased its target (a repeat of round 1); the deck tint was invisible. Fixed in round 13 |
-| 11 | FAIL (closest yet) | 8–9 (pixel, Rook, combat readability, UI at 9) | Stipple fixed; Kharon 'reference-grade'. Path to all-9 given: hub/lab floor contrast, sideways enemy spread, wider Marrow pools, signature hit smear |
-| 10 | FAIL (narrow) | 8–9 | Blink fixed, mess hall lived-in. Majors: floor monotony, same-type enemies merging. Critic: fixing these 'would likely push it over the bar' |
 | 9 | FAIL | 7–9 (Rook 9, combat readability 9) | **No criticals left.** Kharon red confirmed fixed. Majors: blink destination overlaps its departure ring or a pillar, hub density below Eastward, golem-overlap seam unverified |
+| 10 | FAIL (narrow) | 8–9 | Blink fixed, mess hall lived-in. Majors: floor monotony, same-type enemies merging. Critic: fixing these 'would likely push it over the bar' |
+| 11 | FAIL (closest yet) | 8–9 (pixel, Rook, combat readability, UI at 9) | Stipple fixed; Kharon 'reference-grade'. Path to all-9 given: hub/lab floor contrast, sideways enemy spread, wider Marrow pools, signature hit smear |
+| 12 | FAIL (regression) | 6–9 | The new hit smear bloomed into a white blob that erased its target (a repeat of round 1); the deck tint was invisible. Fixed in round 13 |
+| 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
+| 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
+| 15 | FAIL (narrow) | nine criteria at 9, Cohesion 8 | Crit arc 'a genuine signature effect'. Only boss surface detail left; the cause was a bug (below) |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
 
@@ -292,8 +292,6 @@ These are all coherent but thin, so expanding them is fair game:
    - the label layout system.
 3. **Gameplay passes 1–3:** every critic finding (C1, M1–M8, N1–N9, R1), plus the heat and vent economy, verb fragments and off-screen indicators.
 
-The 3 most recent commits at handoff:
+Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-- `f261919`: shorter, dimmer hit flash
-- `08bc7f7`: visual pass 8
-- `b53cb92`: gameplay pass 3
+**Pending:** the round-16 visual review. The critic subagent hit a usage limit. Re-send it the `r19/` captures, or re-capture them into a new folder, with the round-16 change list from "Open items: visual".
