@@ -31,6 +31,7 @@ export class Boss extends Enemy {
       const bell = mesh(b, new THREE.LatheGeometry(pts, 12), bellMat, 0, 0, 0);
       for (const [yy, rr] of [[0.75, 1.62], [1.6, 1.25], [2.5, 0.85]]) mesh(b, new THREE.TorusGeometry(rr, 0.06, 4, 16), dark, 0, yy, 0).rotation.x = Math.PI / 2;
       const clap = mesh(b, new THREE.CylinderGeometry(0.08, 0.08, 1.6, 6), dark, 0, 1.4, 0); P.clapper = clap;
+      for (let i = 0; i < 10; i++) { const a = i / 10 * Math.PI * 2; bx(b, 0.07, 0.07, 0.07, glow(0xffa040, 1.8), Math.cos(a) * 1.62, 0.75, Math.sin(a) * 1.62).castShadow = false; } // glowing inscription studs
       mesh(b, new THREE.CylinderGeometry(0.4, 0.55, 0.5, 10), dark, 0, 3.4, 0); mesh(b, new THREE.TorusGeometry(0.35, 0.08, 4, 10), plate, 0, 3.75, 0).rotation.x = Math.PI / 2;
       mesh(b, new THREE.SphereGeometry(0.42, 10, 8), this.coreMat, 0, 0.75, 0).castShadow = false;
       for (let i = 0; i < 6; i++) { const a = i / 6 * Math.PI * 2; bx(b, 0.12, 2.2, 0.12, dark, Math.cos(a) * 1.25, 1.6, Math.sin(a) * 1.25).rotation.set(Math.sin(a) * 0.35, 0, -Math.cos(a) * 0.35); }
@@ -81,6 +82,9 @@ export class Boss extends Enemy {
         const horn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.75, 6), brassL); horn.rotation.z = Math.PI / 2; horn.position.set(0.82, 0.24, 0); horn.castShadow = true; H.add(horn); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; // anvil head with glowing striking faces P.arm = A;
       // left arm: gauntlet + chain
       const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
+      // edge wear: thin bright catch-light strips on plate edges, and furnace vents on the torso flanks
+      for (const [w2, x2, y2, z2] of [[1.24, 0, 2.44, 0.46], [1.0, 0, 1.47, 0.36], [0.6, 0.38, 0.99, 0.32], [0.6, -0.38, 0.99, 0.32]]) bx(b, w2, 0.035, 0.04, this.m(0xe8d8a8), x2, y2, z2);
+      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) bx(b, 0.04, 0.05, 0.3, glow(0xff8a2a, 1.6), 0.64 * s, 1.75 + i * 0.12, 0.05).castShadow = false; bx(b, 0.06, 0.06, 0.06, glow(0xffb040, 2), 0.5 * s, 2.3, 0.47).castShadow = false; }
       // forge cape / tabard
       const cape = bx(b, 1.3, 1.3, 0.06, this.m(0x4a3a2a), 0, 1.5, -0.55); cape.rotation.x = 0.15;
     }

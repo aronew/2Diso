@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
 | 12 | FAIL (regression) | 6–9 | The new hit smear bloomed into a white blob that erased its target (a repeat of round 1); the deck tint was invisible. Fixed in round 13 |
 | 11 | FAIL (closest yet) | 8–9 (pixel, Rook, combat readability, UI at 9) | Stipple fixed; Kharon 'reference-grade'. Path to all-9 given: hub/lab floor contrast, sideways enemy spread, wider Marrow pools, signature hit smear |
 | 10 | FAIL (narrow) | 8–9 | Blink fixed, mess hall lived-in. Majors: floor monotony, same-type enemies merging. Critic: fixing these 'would likely push it over the bar' |
@@ -154,7 +155,18 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 ### Open items: visual
 
-**Round-13 fixes are pushed and awaiting review.**
+**Round-14 fixes are pushed and awaiting review.**
+
+- **Plate decks:** plate is the dominant surface again. Grating only appears in clusters near walls (about 25% of tiles), worn lanes use a bright plate variant, and grate stripe contrast is down 40%.
+- **Crit arc:** now a camera-facing billboard crescent, so it is visible from the isometric camera.
+  - Two bugs were fixed: a `//` comment that swallowed the rest of a code line, and a flat ring that was edge-on to the camera.
+  - It lasts 120ms.
+- **Hit flash:** emissive multiplier is now 0.3.
+- **Vargas:** edge-wear catch-light strips and furnace vents.
+- **Sexton:** glowing inscription studs.
+- **Capture tip:** headless runs at about 6 fps, so effects shorter than about 150ms disappear between frames. Set `g.fixedStep = 1/60` in the capture JS so each rendered frame advances one 60 fps step. This is a faithful slow-motion view.
+
+**Round-13 fixes (reviewed):**
 
 - **Hit smear:** a thin arc of radius 0.42–0.50, offset to the body surface facing the attacker. Its colour intensity is 0.95, which is below the 1.25 bloom threshold. **Lesson: never give a hit FX an HDR colour above about 1.0, or bloom turns it into a blob that erases the target.**
 - **Enemy hit flash:** clamped so stacked hits cannot exceed one full flash (light shots flash at 0.55), and the emissive multiplier is 0.45.

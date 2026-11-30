@@ -286,7 +286,7 @@ export class Enemy {
     const k = 3 + wind * 5 + Math.sin(this.t * 6) * 0.4; const base = this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.29, 1] : [1, 0.29, 0.16];
     this.eyeMat.color.setRGB(base[0] * k, base[1] * k, base[2] * k);
     const f = this.flash, sh = this.status.shock ? 0.6 : 0, bu = this.status.burn ? 0.25 : 0;
-    const fk = this.boss ? 0.3 : 0.45; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
+    const fk = this.boss ? 0.22 : 0.3; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
     // per-type secondary animation
     const P = this.parts, t = this.t;
     if (P.legs && this.type === 'scrapper') for (const L of P.legs) L.L.rotation.x = Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 3);
