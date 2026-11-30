@@ -133,6 +133,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 6 | FAIL | 7–8 | Silhouettes, Rook has no front read |
 | 7 | FAIL | 6–8 | **Critical: damage numbers overprint** |
 | 8 | FAIL | 6–8 (mostly 8) | Strongest round yet. Label overprint, blink telegraph and Vargas form FIXED. New critical: Kharon red regression |
+| 15 | FAIL (narrow) | 9×9 + Cohesion 8 | Crit arc 'a genuine signature effect'. Only boss surface detail left; the cause was a bug (below) |
 | 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
 | 13 | FAIL | 8–9 (six at 9) | Whiteout reversed, Marrow 'excellent'. Major: grating zones dominated the hub, and the worn-lane variant wrongly used the grate texture. Crit arc never seen |
 | 12 | FAIL (regression) | 6–9 | The new hit smear bloomed into a white blob that erased its target (a repeat of round 1); the deck tint was invisible. Fixed in round 13 |
@@ -156,7 +157,17 @@ Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 
 
 ### Open items: visual
 
-**Round-15 fixes are pushed and awaiting review.**
+**Round-16 fixes are pushed and awaiting review.**
+
+- **Root cause of the flat bosses:** `Boss` inherited `Enemy.m()`, which uses the generic plate detail map. The boss `tm()` in bosses.js was never used, so the boss detail map and colour lift never applied. `Boss.m()` is now overridden.
+- **Boss detail map, rebuilt to spec:** 0.15 seams, 1px top highlights, rivets, a hard 2-step soot band, and `repeat(2,2)` so one panel covers a quarter of a face.
+- **Vargas:** vents now sit in a dark housing.
+- **Swallowed code from injected `//` comments:** four statements had been silently swallowed this way: Vargas's crown band, `P.arm`, the dropship canopy cap, and the enemy hit squash. All are restored.
+- **Two rules from this round:**
+  - **Never append a `//` comment in the middle of a one-line code block.** Use `/* */`.
+  - **After any regex/Python patch, grep for `// ...;` followed by code.** The audit script used here is a simple regex over `src/**/*.js`.
+
+**Round-15 fixes (reviewed):**
 
 - **Crit impact:** a pixel-texture crescent, tapered to 1px tips, with a 3-tone ramp (white core, pale yellow, amber rim). It is anchored on the hull edge, sized about 24 native px, and grows and fades. A 1-frame contact star and spark streaks start from the contact point (`Game.hitSmear`).
 - **Boss materials:** a new `DETAIL.boss` map with 2x-contrast seams, a double panel line, rivets and a soot gradient toward the bottom of each face.

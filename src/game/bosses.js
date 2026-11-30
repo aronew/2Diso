@@ -8,11 +8,12 @@ Object.assign(ENEMY_DEFS, {
   archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.5, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
   foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.6, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
 });
-const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.3), gradientMap: GRAD, map: DETAIL.boss });
+const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.45), gradientMap: GRAD, map: DETAIL.boss });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
 export class Boss extends Enemy {
+  m(c) { const mm = tm(c); this.mats.push(mm); return mm; } // bosses use the boss detail map (the inherited Enemy.m used the generic plate map)
   constructor(game, type, x, z, opts) { super(game, type, x, z, opts); this.phase = 1; this.queue = []; this.atk = null; this.lastAtk = null; this.boss = true; this.cd = 1.5; this.hover = type === 'archivist' ? 1.6 : 0; }
   build() {
     const r = this.root; const P = (this.parts = {});
@@ -67,7 +68,7 @@ export class Boss extends Enemy {
       // head + crown
       { const helm = new THREE.Mesh(taper(0.7, 0.62, 0.66, 0.78, 0.85), dark); helm.position.set(0, 2.86, 0.12); helm.castShadow = true; b.add(helm); }
       bx(b, 0.18, 0.5, 0.12, ironL, 0, 2.72, 0.48); bx(b, 0.56, 0.07, 0.05, this.eyeMat, 0, 2.9, 0.46).castShadow = false; // visor + nasal guard
-      for (const s of [-1, 0, 1]) { const bd = new THREE.Mesh(taper(0.18, 0.7, 0.16, 0.25), brassL); bd.position.set(0.2 * s, 2.32, 0.5); bd.rotation.x = 0.35; bd.rotation.z = s * 0.15; bd.castShadow = true; b.add(bd); } // braided beard plates hanging below the jaw bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
+      for (const s of [-1, 0, 1]) { const bd = new THREE.Mesh(taper(0.18, 0.7, 0.16, 0.25), brassL); bd.position.set(0.2 * s, 2.32, 0.5); bd.rotation.x = 0.35; bd.rotation.z = s * 0.15; bd.castShadow = true; b.add(bd); } /* braided beard plates hanging below the jaw */ bx(b, 0.7, 0.16, 0.64, bronze, 0, 3.08, 0.1);
       for (let i = 0; i < 5; i++) { const hh = 0.36 + (i === 2 ? 0.26 : 0); const sp = new THREE.Mesh(new THREE.ConeGeometry(0.07, hh, 4), brassL); sp.position.set(-0.28 + i * 0.14, 3.16 + hh / 2, 0.38 - Math.abs(i - 2) * 0.12); sp.rotation.z = (i - 2) * 0.14; sp.castShadow = true; b.add(sp); } // tapered crown spikes
       // pauldrons: asymmetric (huge left, smaller right)
       for (let i = 0; i < 4; i++) { const l = new THREE.Mesh(taper(0.95 - i * 0.08, 0.2, 1.05 - i * 0.06, 0.85), i % 2 ? brassL : bronze); l.position.set(-1.0 - i * 0.07, 2.62 - i * 0.17, 0); l.rotation.z = 0.25 + i * 0.12; l.castShadow = true; b.add(l); } // layered lames
@@ -79,12 +80,12 @@ export class Boss extends Enemy {
         const face = new THREE.Mesh(cbox(0.95, 0.42, 1.0), bronze); face.position.set(0, 0.22, 0); face.castShadow = true; H.add(face);
         const waist = new THREE.Mesh(taper(0.5, 0.42, 0.55, 1.6, 1.6), ironL); waist.position.set(0, -0.18, 0); waist.rotation.x = Math.PI; waist.castShadow = true; H.add(waist);
         const foot = new THREE.Mesh(cbox(0.8, 0.18, 0.85), bronze); foot.position.set(0, -0.46, 0); H.add(foot);
-        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.75, 6), brassL); horn.rotation.z = Math.PI / 2; horn.position.set(0.82, 0.24, 0); horn.castShadow = true; H.add(horn); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; // anvil head with glowing striking faces P.arm = A;
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.2, 0.75, 6), brassL); horn.rotation.z = Math.PI / 2; horn.position.set(0.82, 0.24, 0); horn.castShadow = true; H.add(horn); } bx(P.hammer, 1.15, 0.16, 0.5, brassL, 0, 0.38, 2.2); bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, 0.36, 0, 2.2).castShadow = false; bx(P.hammer, 0.12, 0.6, 0.9, this.coreMat, -0.36, 0, 2.2).castShadow = false; /* anvil head with glowing striking faces */ P.arm = A;
       // left arm: gauntlet + chain
       const A2 = new THREE.Group(); A2.position.set(-1.1, 2.1, 0); b.add(A2); bx(A2, 0.4, 0.9, 0.4, iron, 0, -0.45, 0); bx(A2, 0.55, 0.5, 0.55, bronze, 0, -1.0, 0.1); P.arm2 = A2;
       // edge wear: thin bright catch-light strips on plate edges, and furnace vents on the torso flanks
       for (const [w2, x2, y2, z2] of [[1.24, 0, 2.44, 0.46], [1.0, 0, 1.47, 0.36], [0.6, 0.38, 0.99, 0.32], [0.6, -0.38, 0.99, 0.32]]) bx(b, w2, 0.035, 0.04, this.m(0xe8d8a8), x2, y2, z2);
-      for (const s of [-1, 1]) { for (let i = 0; i < 3; i++) bx(b, 0.06, 0.11, 0.42, glow(0xff8a2a, 1.4), 0.65 * s, 1.68 + i * 0.17, 0.05).castShadow = false; bx(b, 0.05, 0.6, 0.5, this.m(0x1a1618), 0.63 * s, 1.85, 0.05); bx(b, 0.06, 0.06, 0.06, glow(0xffb040, 2), 0.5 * s, 2.3, 0.47).castShadow = false; }
+      for (const s of [-1, 1]) { bx(b, 0.05, 0.75, 0.62, this.m(0x141214), 0.635 * s, 1.85, 0.05); for (let i = 0; i < 3; i++) bx(b, 0.07, 0.15, 0.5, glow(0xff8a2a, 1.15), 0.66 * s, 1.62 + i * 0.22, 0.05).castShadow = false /* vent housing + 3 slots (>=4x8 native px) */; bx(b, 0.06, 0.06, 0.06, glow(0xffb040, 2), 0.5 * s, 2.3, 0.47).castShadow = false; }
       // forge cape / tabard
       const cape = bx(b, 1.3, 1.3, 0.06, this.m(0x4a3a2a), 0, 1.5, -0.55); cape.rotation.x = 0.15;
     }

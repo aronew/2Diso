@@ -256,7 +256,7 @@ export class Enemy {
     return m;
   }
   onHit(info) {
-    this.flash = Math.min(1, Math.max(this.flash, info.src === 'shot' ? 0.55 : 1)); // flashes never stack past one full flash this.squash = 0.35;
+    this.flash = Math.min(1, Math.max(this.flash, info.src === 'shot' ? 0.55 : 1)); /* flashes never stack past one full flash */ this.squash = 0.35;
     const w = this.def.weight; this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
     this.poise -= info.amount * (info.stagger ? 1.6 : 0.6) + (info.stagger || 0) * 15;
     if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } (() => { const old = this.g.texts.find((t) => t.target === this && t.kind === 'status'); if (old) { old.t = 0; return; } this.g.texts.push({ kind: 'status', target: this, x: this.pos.x, y: 0, z: this.pos.z, txt: 'STAGGER', col: '#ffd36a', t: 0, life: 1.0, fixed: true }); })(); }

@@ -105,7 +105,7 @@ export function buildDropship(g, pal) { // "Cinderwing" drop-shuttle: cockpit ca
   b(1.7, 0.9, 2.6, hull, 0, 1.15, -0.2); b(1.4, 0.7, 1.0, hull, 0, 1.15, 1.45); b(1.0, 0.5, 0.6, hullD, 0, 1.1, 2.2);
   b(1.75, 0.12, 2.65, hullD, 0, 1.62, -0.2); b(0.18, 0.04, 2.4, ochre, 0.5, 1.69, -0.3); b(0.18, 0.04, 2.4, ochre, -0.5, 1.69, -0.3); // cream racing stripes only
   // cockpit canopy
-  const can = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.32, 0.75), glow(0x5ce6ff, 1.1)); can.position.set(0, 1.5, 1.55); can.rotation.x = -0.35; g.add(can); for (const sx of [-0.44, 0, 0.44]) b(0.08, 0.38, 0.8, dark, sx, 1.52, 1.55, -0.35); // canopy frame b(1.0, 0.08, 0.95, dark, 0, 1.72, 1.45, -0.35);
+  const can = new THREE.Mesh(new THREE.BoxGeometry(0.8, 0.32, 0.75), glow(0x5ce6ff, 1.1)); can.position.set(0, 1.5, 1.55); can.rotation.x = -0.35; g.add(can); for (const sx of [-0.44, 0, 0.44]) b(0.08, 0.38, 0.8, dark, sx, 1.52, 1.55, -0.35); /* canopy frame */ b(1.0, 0.08, 0.95, dark, 0, 1.72, 1.45, -0.35);
   // wings with panel stripes
   for (const s of [-1, 1]) { b(1.9, 0.14, 1.3, hullD, 1.7 * s, 1.15, -0.5, 0, 0.15 * s, -0.06 * s); b(1.6, 0.03, 0.18, ochre, 1.8 * s, 1.24, -0.2, 0, 0.15 * s, -0.06 * s); b(0.5, 0.03, 0.12, plate, 2.4 * s, 1.24, -0.85, 0, 0.15 * s);
     // nacelles
