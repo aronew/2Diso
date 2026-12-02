@@ -285,14 +285,14 @@ export class Enemy {
     const wind = st === 'windup' || st === 'windup2' ? 1 : 0;
     if (step) {
       this.keyT = (this.keyT || 0) + adt; const t = this.keyT;
-      let tLean = 0, tStretch = 0, tDrop = 0; this.trem = 0;
-      if (wind) { tLean = -0.4; tStretch = -0.24; tDrop = -0.064; this.trem = ((Math.floor(t * 15) % 2) * 2 - 1) * 0.032; } // COIL: drop 2px, lean back, 1px alternating tremble
-      else if (st === 'attack') { tLean = T < 0.07 ? 0.5 : 0.28; tStretch = T < 0.07 ? 0.34 : 0.2; } // STRIKE: snap to full stretch
+      let tLean = 0, tStretch = 0, tDrop = 0, tFwd = 0; this.trem = 0;
+      if (wind) { tLean = -0.22; tStretch = -0.24; tDrop = -0.096; tFwd = -0.08; this.trem = ((Math.floor(t * 15) % 2) * 2 - 1) * 0.032; } // COIL: drop 2px, lean back, 1px alternating tremble
+      else if (st === 'attack') { tLean = T < 0.07 ? 0.2 : 0.12; tStretch = T < 0.07 ? 0.26 : 0.16; tDrop = -0.064; tFwd = T < 0.07 ? 0.22 : 0.14; } /* STRIKE: low, forward lunge (M3: a big pitch read as rearing/tumbling) */
       else if (st === 'recover') { tLean = 0.12; tStretch = -0.1; tDrop = -0.032; } // RECOVER: held sag
       else if (st === 'stagger') { tLean = (Math.floor(T * 12) % 2 ? -0.3 : 0.15) * Math.max(0, 1 - T / 0.45); tStretch = -0.1; }
       else tDrop = (Math.floor(t / 0.6) % 2) * 0.032; // IDLE: stepped 2-pose bob (1 native px, 1.2 s cycle)
-      if (this.boss) { tLean *= 0.35; tStretch *= 0.4; this.trem *= 0.6; }
-      this.pose = tLean; this.str = tStretch; this.drop = tDrop;
+      if (this.boss) { tLean *= 0.35; tStretch *= 0.4; this.trem *= 0.6; tFwd = 0; }
+      this.pose = tLean; this.str = tStretch; this.drop = tDrop; this.fwd = tFwd;
       // per-type limb keys (held between steps)
       const moving = Math.hypot(this.vel.x, this.vel.z) > 0.6, beat = Math.floor(t / 0.6) % 2;
       if (P.legs && this.type === 'scrapper') P.legs.forEach((L, i) => { L.L.rotation.x = moving ? Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 : wind ? (L.f < 0 ? 0.35 * L.s : 0) : (Math.floor(t / 0.3) % P.legs.length === i ? 0.25 : 0); L.L.rotation.z = wind && L.f < 0 ? 0.25 * L.s : 0; });
@@ -306,7 +306,7 @@ export class Enemy {
       if (P.barrel) P.barrel.rotation.x = wind ? -0.2 : -0.5;
       if (P.head && this.type === 'scrapper') P.head.position.y = 0.06 + (wind ? -0.03 : 0);
     }
-    const PB = P.body; if (PB) { PB.userData.baseY ??= PB.position.y; PB.rotation.x = this.pose || 0; PB.position.x = this.trem || 0; PB.position.y = PB.userData.baseY + (this.drop || 0); }
+    const PB = P.body; if (PB) { PB.userData.baseY ??= PB.position.y; PB.userData.baseZ ??= PB.position.z; PB.rotation.x = this.pose || 0; PB.position.x = this.trem || 0; PB.position.z = PB.userData.baseZ + (this.fwd || 0); PB.position.y = PB.userData.baseY + (this.drop || 0); }
     const sq = this.squash - (this.str || 0) * 0.6; const fwd = 1 + (this.str || 0) * 0.9; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, (1 + sq * 0.3) * fwd).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }

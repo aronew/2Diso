@@ -246,7 +246,7 @@ export class Game {
     const m = new THREE.Mesh(this.smearGeo, new THREE.MeshBasicMaterial({ map: this.smearTex, transparent: true, alphaTest: 0.05, depthTest: false, depthWrite: false }));
     const p0 = this.iso.toScreen(new THREE.Vector3(x, 0.7, z)), p1 = this.iso.toScreen(new THREE.Vector3(x + Math.cos(ang), 0.7, z + Math.sin(ang)));
     m.quaternion.copy(this.iso.cam.quaternion); m.rotateZ(-Math.atan2(p1.y - p0.y, p1.x - p0.x)); const sc = big ? 1.7 : 1.45; m.scale.set(sc, sc * side, 1);
-    m.layers.set(1); m.renderOrder = 24; this.scene.add(m); this.slashes.push({ mesh: m, t: 0, life: 0.15, follow: this.player, ang, crescent: true, off: 0.25 + 0.31 * sc });
+    m.layers.set(1); m.renderOrder = 24; this.scene.add(m); this.slashes.push({ mesh: m, t: 0, life: 0.22, follow: this.player, ang, crescent: true, off: 0.25 + 0.31 * sc });
   }
 
   ensureSmearTex() {
@@ -357,7 +357,7 @@ export class Game {
     if (this.run?.mods.emberStep && pl.dashing && Math.random() < 0.5) this.fires.push({ x: pl.pos.x, z: pl.pos.z, life: 2, t: 0, tick: 0, friendly: true });
     if (this.run?.mods.relayDash && pl.dashing && !pl.relayUsed && this.time > (pl.relayCd || 0)) for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < e.radius + 0.5) { pl.relayUsed = true; pl.relayCd = this.time + 0.7; pl.dashCharges = Math.min(TUNING.dashCharges, pl.dashCharges + 1); this.popText(pl.pos.x, pl.pos.z, 'RELAY', '#5ce6ff'); break; }
     if (this.run?.mods.staticDash && pl.dashing) for (const e of this.enemies) if (!e.dead && !e.status.shock && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < 1.4) e.applyStatus('shock');
-    for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x + Math.cos(s.ang) * (s.off || 0.9), 0.85, s.follow.pos.z + Math.sin(s.ang) * (s.off || 0.9)); /* arc's centre of curvature sits at Rook's hand */ s.mesh.material.opacity = 1 - u * u; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.material.dispose(); this.slashes.splice(i, 1); } }
+    for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x + Math.cos(s.ang) * (s.off || 0.9), 0.85, s.follow.pos.z + Math.sin(s.ang) * (s.off || 0.9)); /* arc's centre of curvature sits at Rook's hand */ s.mesh.material.opacity = s.crescent ? (u < 0.4 ? 1 : u < 0.75 ? 0.55 : 0.25) : 1 - u * u; /* stepped fade across the follow-through hold */ if (u >= 1) { this.scene.remove(s.mesh); s.mesh.material.dispose(); this.slashes.splice(i, 1); } }
     if (this.smears) for (let i = this.smears.length - 1; i >= 0; i--) { const s = this.smears[i]; s.t += dt; const u = s.t / (s.life || 0.12); s.m.material.opacity = 1 - u * u; s.m.scale.setScalar(s.s * (0.85 + u * 0.35)); if (u >= 1) { this.scene.remove(s.m); s.m.material.dispose(); this.smears.splice(i, 1); } }
     for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); } }
     // barrels can be shot

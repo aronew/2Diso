@@ -94,6 +94,7 @@ export class Player {
         this.vel.multiplyScalar(Math.exp(-dt * 14)); if (t < a0 + 0.04) { this.vel.x += Math.cos(this.aimAngle) * 40 * dt; this.vel.z += Math.sin(this.aimAngle) * 40 * dt; }
         this.slide(dt);
         this.model.meleeSwing = Math.min(1, t / a1);
+        if (!this.slashSpawned && this.model.meleeSwing >= 0.3) { this.slashSpawned = true; g.spawnSlash(this.pos.x, this.pos.z, this.aimAngle, this.model.meleeSide, this.combo === 3); }
         this.parryActive = t >= a0 - 0.02 && t <= a1 + 0.03;
         if (t >= a0 && t <= a1) this.meleeHits();
         // cancel windows: dash any time after active frames begin; next combo hit after combo window
@@ -206,8 +207,7 @@ export class Player {
   startMelee() {
     const g = this.g; this.combo = this.comboT > 0 ? (this.combo % 3) + 1 : 1; this.comboT = 0.6; this.state = 'melee'; this.stateT = 0; this.meleeHit.clear();
     this.model.meleeSide = this.combo === 2 ? -1 : 1; this.model.meleeSwing = 0; g.audio.play('swing'); this.charging = false; this.charge = 0; this.burstLeft = 0;
-    // arc slash visual
-    g.spawnSlash(this.pos.x, this.pos.z, this.aimAngle, this.model.meleeSide, this.combo === 3);
+    this.slashSpawned = false; /* the arc spawns on the snap-through key, not at windup (M3: it led the blade by ~100 ms) */
   }
   endMelee() { this.state = 'move'; this.stateT = 0; this.model.meleeSwing = -1; this.parryActive = false; }
   meleeHits() {

@@ -132,7 +132,7 @@ export class RookModel {
     this.gun = g; this.gunCore = core; this.gunMount.add(g); this.kind = kind;
   }
   setArmor(tier) { // armour upgrades tint ceramic toward gold-trimmed and add a crest
-    const c = [0xd8d2c4, 0xd8d2c4, 0xe6dcc0, 0xf0e0b0][Math.min(3, tier)] || 0xd8d2c4; this.mats.ceramic.color.set(c);
+    const c = [0xd8d2c4, 0xd8d2c4, 0xe6dcc0, 0xf0e0b0][Math.min(3, tier)] || 0xd8d2c4; this.mats.ceramic.color.set(c); delete this.mats.ceramic.userData.baseCol;
     if (tier >= 2 && !this.crest) { this.crest = bx(0.04, 0.1, 0.18, this.mats.ceramic, 0, 0.42, -0.06, this.head); }
   }
   // state: { speed (0-1), moving, aimYaw, moveYaw, dashing, firing, charge, hurt, dead, dt, t }
@@ -140,9 +140,9 @@ export class RookModel {
     // root yaw follows aim at 60 fps; limbs, cloak and swing advance in held 1/12 s keys (pixel-art cadence)
     this.root.rotation.y = s.aimYaw;
     this.animAcc = (this.animAcc || 0) + s.dt; const swingOn = this.meleeSwing >= 0;
-    const key = this.animAcc >= 1 / 12 || s.dashing !== this.wasDash || swingOn !== this.wasSwing;
+    const snap = swingOn && this.meleeSwing >= 0.3; const key = this.animAcc >= 1 / 12 || s.dashing !== this.wasDash || swingOn !== this.wasSwing || snap !== this.wasSnap; /* force a key on the snap-through so blade and arc land together */
     if (!key) { this.updateFlash(s); return; }
-    const dt = Math.min(0.2, this.animAcc); this.animAcc = 0; this.wasDash = s.dashing; this.wasSwing = swingOn;
+    const dt = Math.min(0.2, this.animAcc); this.animAcc = 0; this.wasDash = s.dashing; this.wasSwing = swingOn; this.wasSnap = snap;
     this.phase += dt * (4 + s.speed * 8) * (s.speed > 0.05 ? 1 : 0.0);
     const ph = this.phase, sp = s.speed;
     let legYaw = 0; if (sp > 0.1) { let d = s.moveYaw - s.aimYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI / 2) d = d - Math.sign(d) * Math.PI; legYaw = THREE.MathUtils.clamp(d, -1, 1) * 0.6; }
@@ -186,7 +186,11 @@ export class RookModel {
   }
   updateFlash(s) { // hurt flash lasts <=2 frames (33 ms); i-frames are shown by a red outline blink in the pipeline, never a body tint
     this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
-    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.38, b[1] + f * 0.04, b[2] + f * 0.05); }
+    if (f > 0 || this.wasFlash) for (const mm of this.allMats) if (mm.emissive) { /* hurt: red multiply keeps dark armour dark (internal structure survives) + a modest red emissive */
+      const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.22, b[1] + f * 0.02, b[2] + f * 0.03);
+      const bc = (mm.userData.baseCol ??= mm.color.clone()); mm.color.setRGB(bc.r, bc.g * (1 - f * 0.6), bc.b * (1 - f * 0.6)); }
+    this.wasFlash = f > 0;
+    if (this.gunCore) { const gc = this.gunCore, base = (gc.userData.baseCol ??= gc.color.clone()); gc.color.copy(base).multiplyScalar(s.dashing ? 0.35 : 1); } /* no bloom haze while dashing */
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }
