@@ -11,13 +11,17 @@ Object.assign(ENEMY_DEFS, {
 /* panel-layout variants so adjacent boss parts don't share one uniform 2x2 grid (textures are module-level, never disposed) */
 const BOSS_PANELS = [[2, 2, 0, 0], [1, 2, 0.5, 0], [2, 1, 0, 0.5], [2, 2, 0.5, 0.5], [1, 1, 0, 0]].map(([rx, ry, ox, oy]) => {
   const t = DETAIL.boss.clone(); t.repeat.set(rx, ry); t.offset.set(ox, oy); t.needsUpdate = true; return t; });
-let panelIx = 0;
+let panelIx = 0, lameIx = 0;
+/* bright brass/bone parts: long lames along one axis on a softened copy of the boss map (seam contrast ~0.4x) — R17: dense grids on bright cubes read as bricks */
+const BOSS_LAMES = (() => { const im = DETAIL.boss.image, d = new Uint8Array(im.data); for (let i = 0; i < d.length; i++) if ((i & 3) !== 3) d[i] = 255 - (255 - d[i]) * 0.4;
+  return [[1, 2], [2, 1]].map(([rx, ry]) => { const t = new THREE.DataTexture(d, im.width, im.height); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = DETAIL.boss.colorSpace; t.wrapS = t.wrapT = THREE.RepeatWrapping; t.repeat.set(rx, ry); t.needsUpdate = true; return t; }); })();
 /* painted cloth folds for the Archivist robe: 2 folds per tile (highlight edge, lit band, mid, dark crease), hem darkens; module-level, never disposed */
 const ROBE_FOLDS = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 32; const q = c.getContext('2d');
   for (let f = 0; f < 2; f++) { const x0 = f * 16; q.fillStyle = '#b8b8c8'; q.fillRect(x0, 0, 16, 32); q.fillStyle = '#e8e8f4'; q.fillRect(x0 + 1, 0, 2, 32); q.fillStyle = '#d4d4e2'; q.fillRect(x0 + 3, 0, 5, 32); q.fillStyle = '#8a8a9e'; q.fillRect(x0 + 11, 0, 3, 32); q.fillStyle = '#5a5a70'; q.fillRect(x0 + 14, 0, 2, 32); }
   q.fillStyle = 'rgba(40,36,60,0.55)'; q.fillRect(0, 26, 32, 6); q.fillStyle = 'rgba(40,36,60,0.3)'; q.fillRect(0, 22, 32, 4);
   const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(8, 1); return t; })();
-const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.45), gradientMap: GRAD, map: BOSS_PANELS[panelIx++ % BOSS_PANELS.length] });
+const tm = (c) => { const col = new THREE.Color(c), lum = col.r * 0.3 + col.g * 0.59 + col.b * 0.11; /* sRGB-space hex -> linear Color; ~0.25 linear is a mid-bright part */
+  return new THREE.MeshToonMaterial({ color: col.multiplyScalar(1.45), gradientMap: GRAD, map: lum > 0.12 ? BOSS_LAMES[lameIx++ % 2] : BOSS_PANELS[panelIx++ % BOSS_PANELS.length] }); };
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 

@@ -26,6 +26,8 @@ export class Pipeline {
     // character mask (R = hero, G = enemies/NPCs) with its own depth: exterior outlines, rim light, x-ray
     this.rtMask = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
     this.maskHero = new THREE.MeshBasicMaterial({ color: 0xff0000 });
+    // hero-only depth: lets the final pass show Rook through ANY occluder (walls, bosses, enemies), which the shared mask can't
+    this.rtHero = new THREE.WebGLRenderTarget(this.W, this.H, { minFilter: THREE.NearestFilter, magFilter: THREE.NearestFilter, depthTexture: new THREE.DepthTexture(this.W, this.H) });
     this.maskOther = new THREE.ShaderMaterial({ uniforms: { uId: { value: 1 } }, vertexShader: `#include <common>\n#include <skinning_pars_vertex>\nvoid main(){ \n#include <begin_vertex>\n#include <project_vertex>\n }`, fragmentShader: `uniform float uId; void main(){ gl_FragColor = vec4(0., uId, 0., 1.); }` });
     const lin = { minFilter: THREE.LinearFilter, magFilter: THREE.LinearFilter, type: THREE.HalfFloatType };
     this.bloomA = new THREE.WebGLRenderTarget(this.W >> 1, this.H >> 1, lin);
@@ -47,7 +49,7 @@ export class Pipeline {
     this.finalMat = new THREE.ShaderMaterial({
       vertexShader: VS,
       uniforms: {
-        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture }, tMask: { value: this.rtMask.texture }, tMaskDepth: { value: this.rtMask.depthTexture }, uOutline: { value: new THREE.Color(0x05060c) }, uHeroOutline: { value: new THREE.Color(0x05060c) }, uContrast: { value: 1.12 },
+        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture }, tMask: { value: this.rtMask.texture }, tMaskDepth: { value: this.rtMask.depthTexture }, tHeroDepth: { value: this.rtHero.depthTexture }, uOutline: { value: new THREE.Color(0x05060c) }, uHeroOutline: { value: new THREE.Color(0x05060c) }, uContrast: { value: 1.12 },
         tBloom1: { value: this.bloomB.texture }, tBloom2: { value: this.bloomD.texture },
         uRes: { value: new THREE.Vector2(this.W, this.H) }, uView: { value: new THREE.Vector2(LOGICAL_W, LOGICAL_H) },
         uOffset: { value: new THREE.Vector2() }, uDepthRange: { value: 100 }, uTime: { value: 0 },
@@ -59,7 +61,7 @@ export class Pipeline {
         uMist: { value: new THREE.Color(0x0e2a3a) }, uMistAmt: { value: 0.0 },
       },
       fragmentShader: `
-      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2, tMask, tMaskDepth; uniform vec3 uOutline, uHeroOutline; uniform float uContrast;
+      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2, tMask, tMaskDepth, tHeroDepth; uniform vec3 uOutline, uHeroOutline; uniform float uContrast;
       uniform vec2 uRes, uView, uOffset; uniform float uDepthRange, uTime, uBloom, uExposure, uVoidDepth, uFlash, uVignette, uHurt, uSat, uDither, uChroma;
       uniform vec3 uVoid, uFlashColor, uGradeShadow, uGradeHigh, uCamPos, uRight, uUp, uFwd, uMist; uniform vec2 uHalf; uniform float uNear, uMistAmt;
       varying vec2 vUv;
@@ -94,8 +96,7 @@ export class Pipeline {
         float isChar = max(mk.r, mk.g) > 0.1 ? 1. : 0.;
         if (isChar > 0.5) {
           bool hidden = md > d + thr * 3.;
-          if (hidden) { if (mk.r > 0.5) col = mix(col, vec3(0.6,0.06,0.1), 0.5); }
-          else { // seam between two overlapping characters: darken the farther one's edge pixels
+          if (!hidden) { // seam between two overlapping characters: darken the farther one's edge pixels
             for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y);
               vec2 nk = texture2D(tMask, uv + o).rg; float nd2 = texture2D(tMaskDepth, uv + o).r;
               if (max(nk.r, nk.g) > 0.1 && (abs(nk.g - mk.g) > 0.02 || (nk.r > 0.5) != (mk.r > 0.5)) && nd2 < md - thr) { col = mix(col, uOutline, 0.85); break; } }
@@ -115,6 +116,10 @@ export class Pipeline {
             if (nd <= d + thr * 3.) col = mix(col, nR > 0.5 ? uHeroOutline : uOutline, 0.88);
           }
         }
+        // --- hero x-ray: Rook behind anything (wall, boss, enemy) -> flat crimson silhouette + 1px crimson edge ---
+        { float hd = texture2D(tHeroDepth, uv).r; bool hHid = hd < 0.9999 && hd > d + thr * 3.;
+          if (hHid) { bool edgeH = false; for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y); if (texture2D(tHeroDepth, uv + o).r >= 0.9999) edgeH = true; }
+            col = edgeH ? vec3(0.85,0.1,0.16) : mix(col, vec3(0.6,0.06,0.1), 0.45); } }
         // --- void fog: anything far below the play surface fades into the abyss ---
         vec2 ndc = uv * 2. - 1.;
         vec3 wp = uCamPos + uRight * ndc.x * uHalf.x + uUp * ndc.y * uHalf.y + uFwd * (uNear + d * uDepthRange);
@@ -125,7 +130,7 @@ export class Pipeline {
         col = mix(col, uMist, mist * uMistAmt * (1. - vf));
         // --- bloom ---
         vec3 bl = texture2D(tBloom1, uv).rgb * 0.75 + texture2D(tBloom2, uv).rgb * 0.22; // sampled on the low-res grid; tight halos
-        float bM = max(bl.r, max(bl.g, bl.b)) * uBloom; float bQ = max(floor(bM * 28. + 0.5 + bayer(tp) * 0.5 * (isChar > 0.5 ? 0. : 1.)) / 28., 0.); bl = bM > 0.001 ? bl * uBloom / bM * bQ : vec3(0.); // luminance-only steps keep the light's hue bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
+        float bM = max(bl.r, max(bl.g, bl.b)) * uBloom; float bQ = max(floor(bM * 28. + 0.5 + bayer(tp) * 0.5 * (isChar > 0.5 ? 0. : 1.)) / 28., 0.); bl = bM > 0.001 ? bl * uBloom / bM * bQ : vec3(0.); /* luminance-only steps keep the light's hue */ bl *= (isChar > 0.5 && mk.r > 0.5) ? 0.35 : 1.; // fine, dithered steps on the pixel grid
         col += bl;
         col *= uExposure;
         col = aces(col);
@@ -136,7 +141,7 @@ export class Pipeline {
         col = mix(vec3(l), col, uSat);
         // --- vignette & hurt pulse ---
         vec2 q = vUv - 0.5; float vig = 1. - dot(q, q) * uVignette * 1.6; col *= vig;
-        col = mix(col, vec3(0.55,0.02,0.04), uHurt * smoothstep(0.15, 0.7, length(q)) * 0.65);
+        col = mix(col, vec3(0.2,0.04,0.05), uHurt * smoothstep(0.42, 0.75, length(q)) * 0.18); /* edge-only, dark desaturated (R17: the old 52% pulse washed whole frames crimson) */
         col = mix(col, uFlashColor, uFlash);
         col = pow(max(col, 0.), vec3(1./2.2));
         col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
@@ -176,6 +181,7 @@ export class Pipeline {
     scene.background = null; r.setRenderTarget(this.rtMask); r.setClearColor(0x000000, 1); r.clear();
     camera.layers.set(2); scene.overrideMaterial = this.maskHero; r.render(scene, camera);
     camera.layers.set(3); scene.overrideMaterial = this.maskOther; r.render(scene, camera);
+    r.setRenderTarget(this.rtHero); r.clear(); camera.layers.set(2); scene.overrideMaterial = this.maskHero; r.render(scene, camera);
     scene.overrideMaterial = null; scene.background = bg; camera.layers.set(0); camera.layers.enable(1);
     // bloom chain
     this.brightMat.uniforms.tSrc.value = this.rtMain.texture; this.brightMat.uniforms.uThresh.value = post.bloomThreshold ?? 0.9; this.blit(this.brightMat, this.bloomA);

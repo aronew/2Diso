@@ -410,7 +410,7 @@ export class Game {
     this.iso.update();
     this.sun.position.set(this.iso.target.x - 12, 26, this.iso.target.z + 6); this.sun.target.position.set(this.iso.target.x, 0, this.iso.target.z);
     this.backdrop.position.set(this.iso.target.x * 0.85, 0, this.iso.target.z * 0.85);
-    this.flashA = Math.max(0, this.flashA - rdt * 3); this.hurtPulse = Math.max(0, this.hurtPulse - rdt * 2);
+    this.flashA = Math.max(0, this.flashA - rdt * 3); this.hurtPulse = Math.max(0, this.hurtPulse - rdt * 6.5);
   }
   render() {
     const p = this.post || { clear: 0x020309 }; const pl = this.player;
