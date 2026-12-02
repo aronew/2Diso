@@ -117,9 +117,12 @@ export class Pipeline {
           }
         }
         // --- hero x-ray: Rook behind anything (wall, boss, enemy) -> flat crimson silhouette + 1px crimson edge ---
-        { float hd = texture2D(tHeroDepth, uv).r; bool hHid = hd < 0.9999 && hd > d + thr * 3.;
-          if (hHid) { bool edgeH = false; for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y); if (texture2D(tHeroDepth, uv + o).r >= 0.9999) edgeH = true; }
-            col = edgeH ? vec3(0.85,0.1,0.16) : mix(col, vec3(0.6,0.06,0.1), 0.45); } }
+        /* flags resolved here, applied after the tone curve so bloom/bright occluders can't wash it out (R18) */
+        float xr = 0.; { float hd = texture2D(tHeroDepth, uv).r; bool hHid = hd < 0.9999 && hd > d + thr * 0.4; /* small margin: hero depth target and scene depth share the hero's own geometry */
+          bool nHero = false, nHid = false;
+          for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y); float nh = texture2D(tHeroDepth, uv + o).r;
+            if (nh >= 0.9999) nHero = true; else if (nh > texture2D(tDepth, uv + o).r + thr * 0.4) nHid = true; }
+          if (hHid) xr = nHero ? 2. : 1.; else if (hd >= 0.9999 && nHid) xr = 3.; }
         // --- void fog: anything far below the play surface fades into the abyss ---
         vec2 ndc = uv * 2. - 1.;
         vec3 wp = uCamPos + uRight * ndc.x * uHalf.x + uUp * ndc.y * uHalf.y + uFwd * (uNear + d * uDepthRange);
@@ -145,6 +148,7 @@ export class Pipeline {
         col = mix(col, uFlashColor, uFlash);
         col = pow(max(col, 0.), vec3(1./2.2));
         col = mix(col * col / 0.2, col, smoothstep(0.0, 0.2, col)); // deepen only the toe; midtones untouched
+        if (xr > 2.5) col = vec3(0.02, 0.02, 0.04); else if (xr > 1.5) col = vec3(0.86, 0.12, 0.2); else if (xr > 0.5) col = mix(col, vec3(0.74, 0.07, 0.19), 0.75); /* hero x-ray: dark outline, crimson edge, solid fill */
         // --- ordered dither then quantize to a 5-6-5ish ramp for cohesive pixel colour ---
         float dAmt = uDither * (isChar > 0.5 ? 0. : 0.6) * mix(0.12, 1., smoothstep(0.2, 0.6, n.y));
         float lum0 = max(dot(col, vec3(0.299,0.587,0.114)), 0.02); col += col / lum0 * bayer(tp) * dAmt / 40. * 0.6 * smoothstep(0.06, 0.2, lum0); // luminance-only dither keeps hue

@@ -187,7 +187,7 @@ export class RookModel {
   updateFlash(s) { // hurt flash lasts <=2 frames (33 ms); i-frames are shown by a red outline blink in the pipeline, never a body tint
     this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
     if (f > 0 || this.wasFlash) for (const mm of this.allMats) if (mm.emissive) { /* hurt: red multiply keeps dark armour dark (internal structure survives) + a modest red emissive */
-      const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.1, b[1], b[2]); /* small add: dark armour stays dark */
+      const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.05, b[1], b[2]); /* small add: dark armour stays dark */
       const bc = (mm.userData.baseCol ??= mm.color.clone()); mm.color.setRGB(bc.r, bc.g * (1 - f * 0.75), bc.b * (1 - f * 0.75)); }
     this.wasFlash = f > 0;
   }
