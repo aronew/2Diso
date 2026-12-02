@@ -111,7 +111,7 @@ The game draws low-poly 3D at a **640×360** logical resolution (plus a 2px marg
 - **Bosses:** 3, each with an attack pool, a phase transition at 55% HP, and `resetAttackPose()`.
 - **Dungeons:** generated purely in `dungeon.js` (deterministic, validated, role quotas per wave). There are 25 fragments in 5 Echoes, including duos.
 
-## 4. Review loop status (visual critic PASS on stills at round 16; gameplay critic PASS at round 3)
+## 4. Review loop status (visual critic PASS on stills at round 19 and on motion at M5; gameplay critic PASS at round 3)
 
 The critics are background subagents, so their IDs don't survive a new session. To continue, spawn fresh critics with the prompt templates below and point them at earlier screenshot folders for before/after.
 
@@ -143,7 +143,7 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 16 | **PASS** (stills only) | all ten at 9 | Boss detail confirmed (Vargas torso fine detail 0.742, above the lab Warden's 0.49). Critic's caveats: **still frames only, so animation and shimmer are unassessed**; not blind; marketing screenshots. Minors: uniform 2×2 boss panel grid, smooth Archivist robe, hub prop density, no motion review yet |
 | 17 | FAIL (regression) | 4–9 | Critical: full-screen crimson wash. A pre-existing `uHurt` vignette mixed ~52% red over most of the frame for 0.5 s; earlier rounds never caught a hit. Majors: Rook hidden behind Vargas (x-ray worked only against walls), Vargas brass read as bricks after the per-part panel change. Robe folds and hub side rooms: FIXED |
 | 18 | FAIL (narrow) | 7–9 (eight at 9) | Wash, Vargas bricks and the Vargas x-ray FIXED. Critical: Rook invisible inside Sexton's bell (bosses not solid; x-ray margin too large; washed out by bloom) |
-| 19 | pending | | Fixes in 4d8074d: grounded bosses solid to Rook; x-ray painted post-tonemap (75% crimson fill, crimson edge, 1px dark outline); hidden-test margin 0.4·thr |
+| 19 | **PASS** (stills) | all ten at 9 | Sexton fixed by 4d8074d (grounded bosses solid to Rook; x-ray painted post-tonemap: 75% crimson fill, crimson edge, 1px dark outline). Minors: hurt flash clipped hood to pure red, x-ray fragmented by thin in-front struts, crowded Thessa melee, rook_front framing. Follow-up: hurt multiply trims red ×(1−0.2f) with plates at half strength; x-ray margin 0.1·thr and boss footprint 0.95·r, verified with a stepseq walk behind Sexton (whole silhouette every frame, no flicker) |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
 
@@ -298,7 +298,7 @@ These are all coherent but thin, so expanding them is fair game:
 
 Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-**Status:** the visual critic gave a PASS on stills at round 16 and on motion at round M5; the gameplay critic gave a PASS at round 3.
+**Status:** the visual critic gave a PASS on stills at round 19 (round 16 passed first, then 17 and 18 regressed) and on motion at round M5; the gameplay critic gave a PASS at round 3.
 
 **Motion work so far:**
 
@@ -384,4 +384,4 @@ Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor
   - To freeze a boss for a capture, use `b.update = function(dt){ this.stateT += dt; this.sync(dt); }`.
   - Stale files from earlier sessions can sit in `rN/` folders. Use a fresh folder name.
 
-**Next:** get the round-19 verdict and fix what it raises. Then the gameplay open items (fragments that are still flat stat bumps, the weight of light shots) and the gaps from the brief (onboarding, quests, audio).
+**Next:** the round-19 minors still open (a continuous outline over thin occluders, the crowded-melee flank limit, rook_front framing). Then the gameplay open items (fragments that are still flat stat bumps, the weight of light shots) and the gaps from the brief (onboarding, quests, audio).

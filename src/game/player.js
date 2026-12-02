@@ -121,7 +121,7 @@ export class Player {
   }
   slide(dt) { this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius);
     for (const e of this.g.enemies) { /* grounded bosses are solid: Rook can't stand inside the bell/footprint (R18) */
-      if (!e.boss || e.dead || e.intangible || e.def?.flying) continue; const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, dd = Math.hypot(dx, dz) || 0.001, min = e.radius * 0.8 + this.radius;
+      if (!e.boss || e.dead || e.intangible || e.def?.flying) continue; const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, dd = Math.hypot(dx, dz) || 0.001, min = e.radius * 0.95 + this.radius;
       if (dd < min) this.g.world.moveCircle(this.pos, dx / dd * (min - dd), dz / dd * (min - dd), this.radius); } }
   startDash(ang) {
     const g = this.g; this.state = 'dash'; this.stateT = 0; this.dashAng = ang; this.dashCharges--; this.relayUsed = false; this.invuln = Math.max(this.invuln, TUNING.dashIFrames);

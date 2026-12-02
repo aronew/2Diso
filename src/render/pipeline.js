@@ -118,10 +118,10 @@ export class Pipeline {
         }
         // --- hero x-ray: Rook behind anything (wall, boss, enemy) -> flat crimson silhouette + 1px crimson edge ---
         /* flags resolved here, applied after the tone curve so bloom/bright occluders can't wash it out (R18) */
-        float xr = 0.; { float hd = texture2D(tHeroDepth, uv).r; bool hHid = hd < 0.9999 && hd > d + thr * 0.4; /* small margin: hero depth target and scene depth share the hero's own geometry */
+        float xr = 0.; { float hd = texture2D(tHeroDepth, uv).r; bool hHid = hd < 0.9999 && hd > d + thr * 0.1; /* small margin: hero depth target and scene depth share the hero's own geometry */
           bool nHero = false, nHid = false;
           for (int k = 0; k < 4; k++) { vec2 o = k == 0 ? vec2(px.x,0.) : k == 1 ? vec2(-px.x,0.) : k == 2 ? vec2(0.,px.y) : vec2(0.,-px.y); float nh = texture2D(tHeroDepth, uv + o).r;
-            if (nh >= 0.9999) nHero = true; else if (nh > texture2D(tDepth, uv + o).r + thr * 0.4) nHid = true; }
+            if (nh >= 0.9999) nHero = true; else if (nh > texture2D(tDepth, uv + o).r + thr * 0.1) nHid = true; }
           if (hHid) xr = nHero ? 2. : 1.; else if (hd >= 0.9999 && nHid) xr = 3.; }
         // --- void fog: anything far below the play surface fades into the abyss ---
         vec2 ndc = uv * 2. - 1.;

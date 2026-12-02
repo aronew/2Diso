@@ -188,7 +188,7 @@ export class RookModel {
     this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
     if (f > 0 || this.wasFlash) for (const mm of this.allMats) if (mm.emissive) { /* hurt: red multiply keeps dark armour dark (internal structure survives) + a modest red emissive */
       const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.05, b[1], b[2]); /* small add: dark armour stays dark */
-      const bc = (mm.userData.baseCol ??= mm.color.clone()); mm.color.setRGB(bc.r, bc.g * (1 - f * 0.75), bc.b * (1 - f * 0.75)); }
+      const bc = (mm.userData.baseCol ??= mm.color.clone()); const k = f * (mm === this.mats.ceramic ? 0.5 : 1); /* plates at half strength; red trimmed so hood shade bands survive (R19) */ mm.color.setRGB(bc.r * (1 - k * 0.2), bc.g * (1 - k * 0.75), bc.b * (1 - k * 0.75)); }
     this.wasFlash = f > 0;
   }
   // world position of the muzzle
