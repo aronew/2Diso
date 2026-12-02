@@ -111,7 +111,7 @@ The game draws low-poly 3D at a **640×360** logical resolution (plus a 2px marg
 - **Bosses:** 3, each with an attack pool, a phase transition at 55% HP, and `resetAttackPose()`.
 - **Dungeons:** generated purely in `dungeon.js` (deterministic, validated, role quotas per wave). There are 25 fragments in 5 Echoes, including duos.
 
-## 4. Review loop status (visual critic PASS on stills at round 19 and on motion at M5; gameplay critic PASS at round 7)
+## 4. Review loop status (visual critic PASS on stills at round 19 and on motion at M5; gameplay critic PASS at round 8)
 
 The critics are background subagents, so their IDs don't survive a new session. To continue, spawn fresh critics with the prompt templates below and point them at earlier screenshot folders for before/after.
 
@@ -157,6 +157,7 @@ It measured by stepping `game.update(1/60)` with scripted input; its scripts are
 | 2 | FAIL | Stale boss after death, shocked windups, Dead Drop |
 | 3 | **PASS (barely)** | No Critical or Major defects |
 | 5 | **PASS** | All R4 Criticals/Majors fixed; fairness 6.5→8. Minors: dash landings popped heavies, Sexton bell trapped a passive Rook at the north wall, Scrapper standoff shimmer (all fixed after, see below). M3 downgraded: a kiting Rook still takes 0 melee hits (design gap) |
+| 8 | **PASS** | Knight rush tell honest and dodgeable (dash at any timing, walk from 0.2 s), and no unfair stacks under the token cap. walkLine fixed lab stalls for Knight, Scrapper and Warden, with no change in boss arenas or performance. Pacing 7→7.5. Minors (fixed after): Mortar walked into Rook when its retreat was blocked (flow field leads to Rook), so a non-Rook steer target now uses a ±45°/±90° walkLine detour or holds; rush trigger capped at 6 u (it was firing from beyond its real reach); rush gate uses walkLine, so no rushes into low cover; line width 1.35 to cover the hitbox. Measured on the critic's r8 probes: Mortar closest approach 1.2→2.64–2.8 u; rush hits on a 6 u kite 1→3 (circling) and 1→4 (retreating); rushes into low cover 3/3→0/3 |
 | 7 | **PASS** | Deadeye vent fires on every weapon's heavy; Executioner cap, Siphon and Attrition rates confirmed; Warden kick now 1.76 px peak. Scores 7–8 (impact 8, build variety 8). Remaining minors: kiting gap (Lurker/Knight need a lead or gap-closer tell), Sexton wall-trap residual, per-hit FX allocations |
 | 6 | FAIL (one-line Major) | Deadeye vent never fired on the Carbine (rail damage lacked `heavy: true`; the hook now checks `src === 'heavy'` too). Minors fixed after: Executioner overcapped dashes (TUNING.dashCharges already includes dashBonus), Ash Siphon refund 10→6, Attrition every 8th→12th kill, kick scale 1−0.4·weight. Impact 7.5→8, build variety 6.5→7.5 |
 | 4 | FAIL | Regressions from the boss-solidity code. C1: boss push-out tunnelled Rook through the locked door. M1: Relay Step never triggered. M2: Rook bulldozed every enemy regardless of weight. M3: melee never hit a moving Rook. Minors: Vargas charge carried Rook, standoff shimmer, hot-path allocations |
@@ -262,7 +263,7 @@ From the round-8 report, highest priority first:
 - **Sexton wall trap:** if a boss push-out is blocked (moves less than half), `Player.slide` retries along ±1.0/1.6/2.2 rad, preferring Rook's heading. Frames inside the bell for a passive Rook at the north wall: 226 → 48.
 - **Scrapper standoff shimmer:** side hysteresis (`standSide` flips only past 0.8) plus a 0.3 u arrival dead zone: 46 → 0 direction flips per 2 s.
 
-**After round 7 (awaiting round 8):**
+**After round 7 (reviewed in round 8):**
 
 - **Kiting gap.** Rook (6.2 u/s) outruns every melee enemy (Scrapper 4.4, Lurker 5, Knight 3), so lead alone can't land hits. `Enemy.track` now leads by the time to impact, capped at 0.5 s, which measured no change. The real fix is a **Knight shield rush**: a gap-closer from 3.4–7 u with line of sight. It has a 0.62 s line telegraph (6.2 × 1.1), tracks Rook until 0.36 s, travels at 13 u/s for at most 0.44 s for 0.8× damage, and has a 4 s cooldown.
   - Measured (scratchpad `gameplay/rush.mjs`, `rushdodge.mjs`): a wide-circling kite draws 5 rushes and 1 hit in 30 s; a dash at any point in the tell is safe; a sidestep is safe from 0.2 s in; a stationary Rook is hit 2/2.
@@ -323,7 +324,7 @@ These are all coherent but thin, so expanding them is fair game:
 
 Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-**Status:** the visual critic gave a PASS on stills at round 19 (round 16 passed first, then 17 and 18 regressed) and on motion at round M5; the gameplay critic gave a PASS at round 3, FAIL at round 4 (solidity regressions), PASS at round 5, FAIL at round 6 (Deadeye tag), and PASS at round 7.
+**Status:** the visual critic gave a PASS on stills at round 19 (round 16 passed first, then 17 and 18 regressed) and on motion at round M5; the gameplay critic gave a PASS at round 3, FAIL at round 4 (solidity regressions), PASS at round 5, FAIL at round 6 (Deadeye tag), PASS at round 7, and PASS at round 8.
 
 **Motion work so far:**
 
