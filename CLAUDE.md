@@ -157,6 +157,7 @@ It measured by stepping `game.update(1/60)` with scripted input; its scripts are
 | 2 | FAIL | Stale boss after death, shocked windups, Dead Drop |
 | 3 | **PASS (barely)** | No Critical or Major defects |
 | 5 | **PASS** | All R4 Criticals/Majors fixed; fairness 6.5→8. Minors: dash landings popped heavies, Sexton bell trapped a passive Rook at the north wall, Scrapper standoff shimmer (all fixed after, see below). M3 downgraded: a kiting Rook still takes 0 melee hits (design gap) |
+| 6 | FAIL (one-line Major) | Deadeye vent never fired on the Carbine (rail damage lacked `heavy: true`; the hook now checks `src === 'heavy'` too). Minors fixed after: Executioner overcapped dashes (TUNING.dashCharges already includes dashBonus), Ash Siphon refund 10→6, Attrition every 8th→12th kill, kick scale 1−0.4·weight. Impact 7.5→8, build variety 6.5→7.5 |
 | 4 | FAIL | Regressions from the boss-solidity code. C1: boss push-out tunnelled Rook through the locked door. M1: Relay Step never triggered. M2: Rook bulldozed every enemy regardless of weight. M3: melee never hit a moving Rook. Minors: Vargas charge carried Rook, standoff shimmer, hot-path allocations |
 
 Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 8, pacing 7, build variety 6.5, rewards 7, death/retry 7.5, code 8, performance 7.
@@ -262,7 +263,7 @@ From the round-8 report, highest priority first:
 
 ### Open items: gameplay
 
-- 4 of 25 fragments are still mostly stat bumps (Molten/Arc/Acid Rounds are status-chance enablers; Kindling's first half). Also converted: Ceramic Plating (+20 max HP; plates absorb one non-environmental hit and reform after 6 s without damage, `pl.plateReady`) and Ash Siphon (Ash Pulse kills refund 10 Ash), verified by scratchpad `gameplay/verbs2.mjs`. Converted after round 5: Executioner (melee executes <30% HP non-bosses, refunds a dash), Deadeye (+30% heavy, heavy kills vent all heat), Rust Bloom (corrode spreads on death within 2.6 u), Attrition (every 8th kill drops a repair cell). Verified by scratchpad `gameplay/verbs.mjs`.
+- 4 of 25 fragments are still mostly stat bumps (Molten/Arc/Acid Rounds are status-chance enablers; Kindling's first half). Also converted: Ceramic Plating (+20 max HP; plates absorb one non-environmental hit and reform after 6 s without damage, `pl.plateReady`) and Ash Siphon (Ash Pulse kills refund 6 Ash), verified by scratchpad `gameplay/verbs2.mjs`. Converted after round 5: Executioner (melee executes <30% HP non-bosses, refunds a dash), Deadeye (+30% heavy, heavy kills vent all heat), Rust Bloom (corrode spreads on death within 2.6 u), Attrition (every 12th kill drops a repair cell). Verified by scratchpad `gameplay/verbs.mjs`.
 - Light shots still feel a bit weightless (a micro-hitstop was added in pass 3). After round 5 a visual-only hit kick was added (`Enemy.kick`: the root jolts about 2–3 native px away from the shooter, 0.09 u for light shots and 0.14 for heavy or melee, scaled by 1 − 0.6·weight, decaying at e^(−22t); bosses excluded). Not yet critic-reviewed.
 - Per-shot allocations removed: shared muzzle/arc/rail light colours, and scratch vectors in `claimRanged` and `Iso.toScreen`. Ring, smear and slash materials are still created per effect, but they are disposed.
 - Dash afterimages clone the whole Rook model each time (minor allocation).

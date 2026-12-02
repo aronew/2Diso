@@ -202,7 +202,7 @@ export class Player {
       for (let t = 0; t < len; t += 0.12) g.fx.p({ x: m.x + dx * t, y: m.y, z: m.z + dz * t, life: 0.35, size: 3, size1: 1, c0: [2, 4, 5, 1], c1: [0.2, 0.8, 1.4, 0], drag: 0 });
       for (let t = 0; t < len; t += 0.5) g.fx.p({ x: m.x + dx * t, y: m.y, z: m.z + dz * t, vy: 0.5, life: 0.7, size: 2, size1: 4, add: false, c0: [0.5, 0.6, 0.7, 0.5], c1: [0.2, 0.2, 0.3, 0] });
       g.fx.muzzle(m.x, m.y, m.z, dx, dz, cn, 18, 2); g.lights.push(m.x + dx * 2, 1, m.z + dz * 2, LC_RAIL, 10, 8);
-      for (const e of g.enemies) { if (e.dead) continue; const ex = e.pos.x - m.x, ez = e.pos.z - m.z; const t = ex * dx + ez * dz; if (t < 0 || t > len) continue; const px = ex - dx * t, pz = ez - dz * t; if (px * px + pz * pz < (e.radius + 0.35) ** 2) g.damage(e, { amount: st.heavyDmg * dmgMul, crit: true, knockX: dx * 9, knockZ: dz * 9, stagger: 1, src: 'heavy', col: st.col, x: e.pos.x, z: e.pos.z, status: this.rollStatus(st) }); }
+      for (const e of g.enemies) { if (e.dead) continue; const ex = e.pos.x - m.x, ez = e.pos.z - m.z; const t = ex * dx + ez * dz; if (t < 0 || t > len) continue; const px = ex - dx * t, pz = ez - dz * t; if (px * px + pz * pz < (e.radius + 0.35) ** 2) g.damage(e, { amount: st.heavyDmg * dmgMul, crit: true, knockX: dx * 9, knockZ: dz * 9, stagger: 1, src: 'heavy', heavy: true, col: st.col, x: e.pos.x, z: e.pos.z, status: this.rollStatus(st) }); }
       g.fx.sparks(m.x + dx * len, m.y, m.z + dz * len, 16, cn, 7);
     } else if (kind === 'scatter') { // explosive slug
       g.audio.play('slug'); g.shake(0.4, a); g.fx.muzzle(m.x, m.y, m.z, dx, dz, cn, 20, 2.2);
