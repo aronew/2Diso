@@ -96,7 +96,7 @@ export class RookModel {
     const strap = bx(0.04, 0.42, 0.03, m.leather, 0, 0.26, 0.115, this.torso); strap.rotation.z = 0.7;
     // melee cleaver slung across the back
     this.cleaver = new THREE.Group(); this.cleaver.position.set(-0.05, 0.25, -0.16); this.cleaver.rotation.z = 0.7; this.torso.add(this.cleaver);
-    bx(0.05, 0.5, 0.03, m.metal, 0, 0, 0, this.cleaver); bx(0.1, 0.18, 0.03, m.metal, 0.04, 0.2, 0, this.cleaver); bx(0.04, 0.14, 0.04, m.leather, 0, -0.3, 0, this.cleaver);
+    bx(0.05, 0.5, 0.03, m.metal, 0, 0, 0, this.cleaver); bx(0.17, 0.27, 0.035, m.ceramic, 0.06, 0.17, 0, this.cleaver); bx(0.02, 0.27, 0.04, m.armorD, 0.15, 0.17, 0, this.cleaver); /* distinct pale blade head + 1px dark edge */ bx(0.04, 0.14, 0.04, m.leather, 0, -0.3, 0, this.cleaver);
     this.cleaverEdge = bx(0.015, 0.45, 0.035, glow(0xff8a2a, 1.2), 0.035, 0.03, 0, this.cleaver); this.cleaverEdge.castShadow = false;
     this.root.scale.setScalar(1.12);
     this.root.traverse((o) => { if (o.isMesh) o.castShadow = o.castShadow !== false; });
@@ -168,7 +168,7 @@ export class RookModel {
     if (this.meleeSwing >= 0) { // cleaver swing arc
       const u = this.meleeSwing; const a = (u < 0.3 ? -2.1 : THREE.MathUtils.lerp(-0.9, 1.75, Math.min(1, (u - 0.3) / 0.7))) * this.meleeSide; // pull-back key, then snap through
       Ra.sh.rotation.set(-1.4, a, 0); this.cleaver.position.set(0.12 + Math.sin(a) * 0.35, 0.35, 0.1 + Math.cos(a) * 0.3); this.cleaver.rotation.set(Math.PI / 2, 0, -a);
-      this.torso.rotation.y += a * 0.4; this.body.rotation.x += u < 0.3 ? -0.12 : 0.22; this.gunMount.position.z = 0.05; // torso twist + lunge lean
+      this.torso.rotation.y += a * 0.4; this.body.rotation.x += u < 0.3 ? -0.12 : 0.22; this.gunMount.visible = false; /* carbine stowed for the whole swing + follow-through, so it can't pop back mid-fade */ // torso twist + lunge lean
     } else { this.cleaver.position.set(-0.05, 0.25, -0.16); this.cleaver.rotation.set(0, 0, 0.7); }
     // cloak: spring chain reacting to velocity & dash
     const drive = (s.dashing ? 1.4 : sp * 1.0) + (Math.floor(s.t * 2) % 2) * 0.06;
@@ -181,16 +181,15 @@ export class RookModel {
     // core pulse + flash
     const pulse = 2.6 + Math.sin(s.t * 5) * 0.6 + (s.charge || 0) * 3;
     this.coreMat.color.setRGB(1 * pulse, 0.45 * pulse, 0.12 * pulse);
-    if (this.gunCore) { const k = 2.6 + (s.charge || 0) * 4 + (s.heat || 0) * 2; const base = this.gunCore.userData.base || (this.gunCore.userData.base = this.gunCore.color.clone().multiplyScalar(1 / 3)); this.gunCore.color.copy(base).multiplyScalar(k); if (s.overheated) this.gunCore.color.setRGB(3, 0.6, 0.2); }
+    if (this.gunCore) { const k = (2.6 + (s.charge || 0) * 4 + (s.heat || 0) * 2) * (s.dashing ? 0.35 : 1); /* no bloom haze while dashing */ const base = this.gunCore.userData.base || (this.gunCore.userData.base = this.gunCore.color.clone().multiplyScalar(1 / 3)); this.gunCore.color.copy(base).multiplyScalar(k); if (s.overheated) this.gunCore.color.setRGB(3, 0.6, 0.2); }
     this.updateFlash(s);
   }
   updateFlash(s) { // hurt flash lasts <=2 frames (33 ms); i-frames are shown by a red outline blink in the pipeline, never a body tint
     this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
     if (f > 0 || this.wasFlash) for (const mm of this.allMats) if (mm.emissive) { /* hurt: red multiply keeps dark armour dark (internal structure survives) + a modest red emissive */
       const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.22, b[1] + f * 0.02, b[2] + f * 0.03);
-      const bc = (mm.userData.baseCol ??= mm.color.clone()); mm.color.setRGB(bc.r, bc.g * (1 - f * 0.6), bc.b * (1 - f * 0.6)); }
+      const bc = (mm.userData.baseCol ??= mm.color.clone()); mm.color.setRGB(bc.r, bc.g * (1 - f * 0.75), bc.b * (1 - f * 0.75)); }
     this.wasFlash = f > 0;
-    if (this.gunCore) { const gc = this.gunCore, base = (gc.userData.baseCol ??= gc.color.clone()); gc.color.copy(base).multiplyScalar(s.dashing ? 0.35 : 1); } /* no bloom haze while dashing */
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }
