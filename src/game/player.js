@@ -3,6 +3,7 @@ import { RookModel } from './rook.js';
 import { WEAPONS, weaponStats } from './weapons.js';
 import { glow } from '../render/materials.js';
 import { markCharacter } from '../render/pipeline.js';
+const LC_ARC = new THREE.Color(0.6, 0.4, 1), LC_RAIL = new THREE.Color(0.4, 1.2, 1.6); /* shared light colours: no per-shot allocation */
 // Player controller. Timings (seconds) are explicit so cancel windows are designed, not emergent.
 export const OVERHEAT = 1.8;
 export const TUNING = {
@@ -157,7 +158,7 @@ export class Player {
     const col = st.col, cn = [col[0] / 3, col[1] / 3, col[2] / 3];
     if (st.beam) { this.fireBeam(m, dmgMul); return; }
     g.audio.play(st.sfx); g.fx.muzzle(m.x, m.y, m.z, Math.cos(a0), Math.sin(a0), cn, st.pellets ? 14 : 6, st.pellets ? 1.6 : 1);
-    g.lights.push(m.x, m.y + 0.2, m.z, new THREE.Color(cn[0], cn[1], cn[2]), st.pellets ? 6 : 3, 5);
+    g.lights.push(m.x, m.y + 0.2, m.z, (this._muzCol ||= new THREE.Color()).setRGB(cn[0], cn[1], cn[2]), st.pellets ? 6 : 3, 5);
     if (!st.pellets) g.fx.shell(m.x - Math.cos(a0) * 0.35, m.y, m.z - Math.sin(a0) * 0.35, Math.cos(a0), Math.sin(a0));
     const n = st.pellets || 1;
     for (let i = 0; i < n; i++) {
@@ -180,7 +181,7 @@ export class Player {
     // jagged arc particles along the beam
     let x = m.x, z = m.z; const segs = Math.ceil(len / 0.3);
     for (let i = 0; i <= segs; i++) { const t = i / segs * len, j = (Math.random() - 0.5) * 0.25; g.fx.p({ x: m.x + dx * t - dz * j, y: m.y + (Math.random() - 0.5) * 0.1, z: m.z + dz * t + dx * j, life: 0.08, size: Math.random() < 0.3 ? 2 : 1, c0: [1.8, 1.4, 3.5, 1], c1: [0.5, 0.3, 1.5, 0], drag: 0 }); }
-    g.lights.push(m.x + dx * len * 0.5, 0.8, m.z + dz * len * 0.5, new THREE.Color(0.6, 0.4, 1), 3, 4);
+    g.lights.push(m.x + dx * len * 0.5, 0.8, m.z + dz * len * 0.5, LC_ARC, 3, 4);
     if (best) {
       const crit = Math.random() < st.crit + (g.run?.critBonus || 0);
       g.damage(best, { amount: st.dmg * dmgMul * (crit ? st.critMul : 1), crit, knockX: dx * st.knock, knockZ: dz * st.knock, status: this.rollStatus(st), src: 'beam', col: st.col, x: m.x + dx * len, z: m.z + dz * len, weapon: 'lance', quiet: true });
@@ -199,7 +200,7 @@ export class Player {
       const len = g.world.raycast(m.x, m.z, dx, dz, 18); g.audio.play('rail'); g.shake(0.35, a); g.hitstop(0.04);
       for (let t = 0; t < len; t += 0.12) g.fx.p({ x: m.x + dx * t, y: m.y, z: m.z + dz * t, life: 0.35, size: 3, size1: 1, c0: [2, 4, 5, 1], c1: [0.2, 0.8, 1.4, 0], drag: 0 });
       for (let t = 0; t < len; t += 0.5) g.fx.p({ x: m.x + dx * t, y: m.y, z: m.z + dz * t, vy: 0.5, life: 0.7, size: 2, size1: 4, add: false, c0: [0.5, 0.6, 0.7, 0.5], c1: [0.2, 0.2, 0.3, 0] });
-      g.fx.muzzle(m.x, m.y, m.z, dx, dz, cn, 18, 2); g.lights.push(m.x + dx * 2, 1, m.z + dz * 2, new THREE.Color(0.4, 1.2, 1.6), 10, 8);
+      g.fx.muzzle(m.x, m.y, m.z, dx, dz, cn, 18, 2); g.lights.push(m.x + dx * 2, 1, m.z + dz * 2, LC_RAIL, 10, 8);
       for (const e of g.enemies) { if (e.dead) continue; const ex = e.pos.x - m.x, ez = e.pos.z - m.z; const t = ex * dx + ez * dz; if (t < 0 || t > len) continue; const px = ex - dx * t, pz = ez - dz * t; if (px * px + pz * pz < (e.radius + 0.35) ** 2) g.damage(e, { amount: st.heavyDmg * dmgMul, crit: true, knockX: dx * 9, knockZ: dz * 9, stagger: 1, src: 'heavy', col: st.col, x: e.pos.x, z: e.pos.z, status: this.rollStatus(st) }); }
       g.fx.sparks(m.x + dx * len, m.y, m.z + dz * len, 16, cn, 7);
     } else if (kind === 'scatter') { // explosive slug

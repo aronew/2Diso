@@ -267,7 +267,8 @@ export class Enemy {
   }
   onHit(info) {
     this.flash = Math.min(1, Math.max(this.flash, info.src === 'shot' ? 0.55 : 1)); /* flashes never stack past one full flash */ this.squash = 0.35;
-    const w = this.def.weight; this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
+    const w = this.def.weight; if (!info.dot && !this.boss) { /* hit kick: the body visibly jolts away from the shot (visual only; light shots read as impacts) */ const pl = this.g.player, kx = this.pos.x - (info.ox ?? pl.pos.x), kz = this.pos.z - (info.oz ?? pl.pos.z), kl = Math.hypot(kx, kz) || 1; this.kickX = kx / kl; this.kickZ = kz / kl; this.kick = Math.max(this.kick || 0, (info.src === 'shot' && !info.heavy ? 0.09 : 0.14) * (1 - w * 0.6)); }
+    this.vel.x += (info.knockX || 0) * (1 - w); this.vel.z += (info.knockZ || 0) * (1 - w);
     this.poise -= info.amount * (info.stagger ? 1.6 : 0.6) + (info.stagger || 0) * 15;
     if (this.poise <= 0 && this.state !== 'stagger' && this.type !== 'spire') { this.setState('stagger'); this.poise = this.def.poise; this.g.releaseAttack(this); if (this.tg) { this.tg.dead = true; this.tg = null; } (() => { const old = this.g.texts.find((t) => t.target === this && t.kind === 'status'); if (old) { old.t = 0; return; } this.g.texts.push({ kind: 'status', target: this, x: this.pos.x, y: 0, z: this.pos.z, txt: 'STAGGER', col: '#ffd36a', t: 0, life: 1.0, fixed: true }); })(); }
   }
@@ -286,7 +287,7 @@ export class Enemy {
     if (st.corrode && Math.random() < 0.15) this.g.fx.p({ x: this.pos.x, y: 0.8, z: this.pos.z, vx: (Math.random() - 0.5), vy: -0.5, life: 0.6, size: 2, add: false, c0: [0.3, 0.8, 0.2, 0.8] });
   }
   sync(dt) {
-    const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
+    const r = this.root; this.kick = (this.kick || 0) > 0.02 ? this.kick * Math.exp(-dt * 22) : 0; const kk = this.kick > 0.03 ? this.kick : 0; r.position.set(this.pos.x + (this.kickX || 0) * kk, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z + (this.kickZ || 0) * kk);
     this.yawJit ??= (Math.random() - 0.5) * 0.8; r.rotation.y = Math.PI / 2 - this.facing + (this.state === 'windup' || this.state === 'attack' || this.boss ? 0 : this.yawJit);
     // ANIMATE ON TWELVES: pose + limb keys advance in held 1/12 s steps (pixel-art cadence); position/facing stay 60 fps.
     this.animAcc = (this.animAcc || 0) + dt; const step = this.animAcc >= 1 / 12 || this.state !== this.lastAnimState;

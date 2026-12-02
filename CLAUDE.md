@@ -263,7 +263,8 @@ From the round-8 report, highest priority first:
 ### Open items: gameplay
 
 - 6 of 25 fragments are still flat stat bumps (Molten/Arc/Acid Rounds, Ceramic Plating, Ash Siphon, Kindling's first half); turn more into verbs. Converted after round 5: Executioner (melee executes <30% HP non-bosses, refunds a dash), Deadeye (+30% heavy, heavy kills vent all heat), Rust Bloom (corrode spreads on death within 2.6 u), Attrition (every 8th kill drops a repair cell). Verified by scratchpad `gameplay/verbs.mjs`.
-- Light shots still feel a bit weightless (a micro-hitstop was added in pass 3).
+- Light shots still feel a bit weightless (a micro-hitstop was added in pass 3). After round 5 a visual-only hit kick was added (`Enemy.kick`: the root jolts about 2–3 native px away from the shooter, 0.09 u for light shots and 0.14 for heavy or melee, scaled by 1 − 0.6·weight, decaying at e^(−22t); bosses excluded). Not yet critic-reviewed.
+- Per-shot allocations removed: shared muzzle/arc/rail light colours, and scratch vectors in `claimRanged` and `Iso.toScreen`. Ring, smear and slash materials are still created per effect, but they are disposed.
 - Dash afterimages clone the whole Rook model each time (minor allocation).
 
 ### Not yet done from the brief

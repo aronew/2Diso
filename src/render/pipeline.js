@@ -243,7 +243,7 @@ export class IsoCamera {
   }
   // world point -> logical screen pixel
   toScreen(v, out = { x: 0, y: 0 }) {
-    const p = v.clone().project(this.cam);
+    const p = (this._tsV ||= new THREE.Vector3()).copy(v).project(this.cam); /* scratch vector: no per-call clone */
     const hw = LOGICAL_W / 2 + MARGIN, hh = LOGICAL_H / 2 + MARGIN;
     out.x = (p.x * hw + hw) - MARGIN - (this.subpixel ? this.offX : 0); out.y = (-p.y * hh + hh) - MARGIN + (this.subpixel ? this.offY : 0); return out;
   }

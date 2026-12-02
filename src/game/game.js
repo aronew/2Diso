@@ -230,7 +230,7 @@ export class Game {
     if (this.attackTokens.has(e)) return true; if (this.attackTokens.size >= 2) return false; this.attackTokens.add(e); return true; }
   releaseAttack(e) { this.attackTokens.delete(e); this.rangedTokens?.delete(e); }
   claimRanged(e) { // at most 3 ranged attackers commit at once; must be on screen (no offscreen artillery)
-    const s = this.iso.toScreen(new THREE.Vector3(e.pos.x, 0.5, e.pos.z)); if (s.x < 10 || s.x > 630 || s.y < 16 || s.y > 350) return false;
+    const s = this.iso.toScreen((this._crV ||= new THREE.Vector3()).set(e.pos.x, 0.5, e.pos.z)); if (s.x < 10 || s.x > 630 || s.y < 16 || s.y > 350) return false;
     this.rangedTokens ||= new Set(); if (this.rangedTokens.has(e)) return true; if (this.rangedTokens.size >= 3) return false; this.rangedTokens.add(e); return true; }
   nearestEnemy(x, z, max) { let b = null, bd = max; for (const e of this.enemies) { if (e.dead) continue; const d = Math.hypot(e.pos.x - x, e.pos.z - z); if (d < bd) { bd = d; b = e; } } return b; }
   enemyInCone(x, z, a, cone, max) { let b = null, bs = Infinity; for (const e of this.enemies) { if (e.dead) continue; const dx = e.pos.x - x, dz = e.pos.z - z, d = Math.hypot(dx, dz); if (d > max) continue; const da = Math.abs(Math.atan2(Math.sin(Math.atan2(dz, dx) - a), Math.cos(Math.atan2(dz, dx) - a))); if (da < cone && da * d < bs && this.world.los(x, z, e.pos.x, e.pos.z)) { bs = da * d; b = e; } } return b; }
