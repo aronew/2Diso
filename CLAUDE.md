@@ -156,6 +156,7 @@ It measured by stepping `game.update(1/60)` with scripted input; its scripts are
 | 1 | FAIL | Untargetable bosses, heavy-attack spam, no-op fragments, encounter curve cliff |
 | 2 | FAIL | Stale boss after death, shocked windups, Dead Drop |
 | 3 | **PASS (barely)** | No Critical or Major defects |
+| 4 | FAIL | Regressions from the boss-solidity code. C1: boss push-out tunnelled Rook through the locked door. M1: Relay Step never triggered. M2: Rook bulldozed every enemy regardless of weight. M3: melee never hit a moving Rook. Minors: Vargas charge carried Rook, standoff shimmer, hot-path allocations |
 
 Round-3 scores: responsiveness 7.5, impact 7.5, weapon distinctness 8, fairness 8, pacing 7, build variety 6.5, rewards 7, death/retry 7.5, code 8, performance 7.
 
@@ -243,6 +244,14 @@ From the round-8 report, highest priority first:
    - Hub prop density trails Eastward.
 
 **Debug trick for a mystery colour:** in `tools/shot.mjs`, pass JS that hides each `scene.children` entry in turn, re-renders, and samples one pixel with `getImageData`. Whichever object changes the pixel is the culprit. This is how the giant multicoloured diamonds were traced to the Kharon underlay plane.
+
+**Round-4 fixes (commit d5e3b49, awaiting round 5):**
+
+- **C1:** `Player.push(nx,nz,k)` sub-steps any correction in ≤0.15 u `moveCircle` calls; boss push-out capped at 0.6 u per frame. Vargas's charge sets `noBlockT` so it passes through Rook instead of carrying him.
+- **M1:** `Enemy.separate` skips the hero branch while `pl.dashing`. Relay radius is `e.radius*1.25+0.5`.
+- **M2:** hero overlap splits by `def.weight` (spires, speed 0, count as 1; flyers at half); Rook's share is capped at 7 u/s.
+- **M3:** `Enemy.track(lockT, rate, sdt)` steers `lungeA` toward Rook's position + 0.25 s of velocity until the lock point and turns the telegraph with it (Scrapper 0.3 s, Lurker 0.26 s, Knight 0.38 s).
+- **Measured** (scratchpad `gameplay/r5check.mjs`, before → after): relays 0/17 → 12/30 dashes; hits on a strafing Rook in 20 s Scrapper 0→1, Lurker 0→3, Knight 0→3, Warden 5→3; Vargas big position jumps 3→0, frames inside walls 0.
 
 ### Open items: gameplay
 
