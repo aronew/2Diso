@@ -37,6 +37,7 @@ export class Player {
   update(dt, input, inCombat) {
     const g = this.g, T = TUNING; this.stateT += dt; this.invuln = Math.max(0, this.invuln - dt); this.perfectCd -= dt;
     if (this.dead) { this.animate(dt); return; }
+    if (g.run?.mods.plateGuard && !this.plateReady && (this.plateT = (this.plateT || 0) + dt) > 6) { this.plateReady = true; g.popText(this.pos.x, this.pos.z, 'PLATES UP', '#e8dcc8'); g.audio.play('chargeReady'); }
     // --- aim (mouse ground point or right stick)
     const mv = input.moveVec();
     if (input.usingPad) { const r = input.stickR; if (Math.hypot(r.x, r.y) > 0.3) this.aimAngle = g.screenToWorldAngle(r.x, r.y); else if (Math.hypot(mv.x, mv.y) > 0.3) this.aimAngle = g.screenToWorldAngle(mv.x, mv.y); this.aimPoint = null; }
@@ -243,6 +244,7 @@ export class Player {
     const g = this.g; if (this.dead) return false;
     if (this.invuln > 0) { if (this.dashing && src) this.nearMiss(src); return false; }
     if (g.godMode) amount = 0;
+    if (g.run?.mods.plateGuard) { this.plateT = 0; if (this.plateReady && amount > 0 && !environmental) { /* Ceramic Plating: plates take the hit */ this.plateReady = false; this.invuln = 0.5; g.audio.play('shieldHit'); g.hitstop(0.05); g.shake(0.25); g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.9, 0.85, 0.75], 5); g.popText(this.pos.x, this.pos.z, 'PLATE', '#e8dcc8'); return false; } }
     amount *= g.run?.dmgTakenMul || 1;
     this.hp -= amount; this.invuln = TUNING.hurtIFrames; this.model.flash = 1; g.audio.play('hurt'); g.shake(0.45); g.hitstop(0.08); g.hurtPulse = 1;
     const dx = this.pos.x - sx, dz = this.pos.z - sz, d = Math.hypot(dx, dz) || 1; this.vel.x = dx / d * 7; this.vel.z = dz / d * 7;

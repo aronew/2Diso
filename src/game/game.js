@@ -201,6 +201,7 @@ export class Game {
     if (e.hp <= 0) { /* verb fragments that fire on the kill */
       if (r?.execute && info.executed) { const pl = this.player; pl.dashCharges = Math.min(TUNING.dashCharges + (r.dashBonus || 0), pl.dashCharges + 1); this.popText(e.pos.x, e.pos.z, 'EXECUTE', '#ffd36a'); this.hitstop(0.09); }
       if (r?.heavyVent && info.heavy && this.player.heat > 0) { this.player.heat = 0; this.popText(this.player.pos.x, this.player.pos.z, 'VENTED', '#5ce6ff'); this.audio.play('perfectDodge'); }
+      if (r?.pulseRefund && info.src === 'special') this.player.ash = Math.min(TUNING.ashMax, this.player.ash + 10);
       e.die(); }
   }
   dmgNumber(e, amt, crit, dot) {
