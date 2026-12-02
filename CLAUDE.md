@@ -141,6 +141,9 @@ It downloaded 21 official Steam screenshots of the reference games (via Steam's 
 | 14 | FAIL (closest) | 8–9 (seven at 9) | Hub floor fixed. Remaining: crit arc read as a floating bracket; boss surfaces flat (Environment/Cohesion 8) |
 | 15 | FAIL (narrow) | nine criteria at 9, Cohesion 8 | Crit arc 'a genuine signature effect'. Only boss surface detail left; the cause was a bug (below) |
 | 16 | **PASS** (stills only) | all ten at 9 | Boss detail confirmed (Vargas torso fine detail 0.742, above the lab Warden's 0.49). Critic's caveats: **still frames only, so animation and shimmer are unassessed**; not blind; marketing screenshots. Minors: uniform 2×2 boss panel grid, smooth Archivist robe, hub prop density, no motion review yet |
+| 17 | FAIL (regression) | 4–9 | Critical: full-screen crimson wash. A pre-existing `uHurt` vignette mixed ~52% red over most of the frame for 0.5 s; earlier rounds never caught a hit. Majors: Rook hidden behind Vargas (x-ray worked only against walls), Vargas brass read as bricks after the per-part panel change. Robe folds and hub side rooms: FIXED |
+| 18 | FAIL (narrow) | 7–9 (eight at 9) | Wash, Vargas bricks and the Vargas x-ray FIXED. Critical: Rook invisible inside Sexton's bell (bosses not solid; x-ray margin too large; washed out by bloom) |
+| 19 | pending | | Fixes in 4d8074d: grounded bosses solid to Rook; x-ray painted post-tonemap (75% crimson fill, crimson edge, 1px dark outline); hidden-test margin 0.4·thr |
 
 The pass bar the critic was given: every rubric score ≥ 9, and not visibly weaker side by side. Rubric criteria: composition, pixel consistency, Rook, enemy readability, environment, lighting and palette, combat readability, effects, UI, cohesion.
 
@@ -366,4 +369,19 @@ Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor
 
 **Motion review M5: PASS.** All six motion criteria scored 9. The critic's caveats: stepped stills only; hit-stop, shake, audio and real-time feel are unassessed. Its remaining minors were blade reach during the standoff and a slightly pink flash; both were addressed afterwards. An optional 1-frame cleaver glint is still open.
 
-**Next:** the round-16 minors. The per-part boss panel variation is done (commit 8d68418). Still to do: folds in the Archivist robe and more hub prop density. After that, the gameplay open items (fragments that are still flat stat bumps, the weight of light shots) and the gaps from the brief (onboarding, quests, audio).
+**Rounds 17–19 changes (commits 8d68418 … 4d8074d):**
+
+- **Boss detail maps:** dark iron cycles through 5 panel layouts (`BOSS_PANELS`). Bright metals (linear luminance above 0.12) use long lames (`BOSS_LAMES`, (1,2) or (2,1)) on a softened copy of the boss map. **Never put dense grids on bright near-cubic parts:** they read as bricks.
+- **Archivist robe:** 16-segment pleated cone, a flat-shaded cloth toon material and a painted fold map (`ROBE_FOLDS`), plus a ragged hem. Geometry alone doesn't read under the 4-step toon gradient.
+- **Hub:** about 30 wall-hugging props across the four side rooms.
+- **Hurt vignette:** edge-only, dark desaturated red, at most 18%, about 150 ms. **Rule: no screen-space tint above about 20% over the play area.**
+- **Hero x-ray:** a new `rtHero` target holds the hero's own depth. Flags are resolved in the final pass and painted after the tone curve. This covers walls, bosses and enemies; the old shared-mask x-ray covered walls only.
+- **Bosses are solid:** `Player.slide` pushes Rook out of non-flying, tangible bosses at 0.8 × radius.
+- **Swallowed code, again:** a `//` comment had swallowed the GLSL hero-bloom damping line. Grep shaders too, not just JS.
+- **"R VENT" prompt:** now has a dark outline.
+- **Capture gotchas:**
+  - A hurt frame captured inside the 80 ms hit-stop still shows the flash, because the flash decays with sim time.
+  - To freeze a boss for a capture, use `b.update = function(dt){ this.stateT += dt; this.sync(dt); }`.
+  - Stale files from earlier sessions can sit in `rN/` folders. Use a fresh folder name.
+
+**Next:** get the round-19 verdict and fix what it raises. Then the gameplay open items (fragments that are still flat stat bumps, the weight of light shots) and the gaps from the brief (onboarding, quests, audio).
