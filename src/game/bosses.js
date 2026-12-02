@@ -8,7 +8,11 @@ Object.assign(ENEMY_DEFS, {
   archivist: { name: 'THE ARCHIVIST MOTHER', hp: 1700, speed: 3, radius: 1.5, poise: 400, weight: 0.95, dmg: 20, ash: 40, scrap: 80, boss: true, flying: true },
   foundryKing: { name: 'VARGAS, THE FOUNDRY KING', hp: 2100, speed: 3.4, radius: 1.6, poise: 450, weight: 0.95, dmg: 24, ash: 40, scrap: 100, boss: true },
 });
-const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.45), gradientMap: GRAD, map: DETAIL.boss });
+/* panel-layout variants so adjacent boss parts don't share one uniform 2x2 grid (textures are module-level, never disposed) */
+const BOSS_PANELS = [[2, 2, 0, 0], [1, 2, 0.5, 0], [2, 1, 0, 0.5], [2, 2, 0.5, 0.5], [1, 1, 0, 0]].map(([rx, ry, ox, oy]) => {
+  const t = DETAIL.boss.clone(); t.repeat.set(rx, ry); t.offset.set(ox, oy); t.needsUpdate = true; return t; });
+let panelIx = 0;
+const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.45), gradientMap: GRAD, map: BOSS_PANELS[panelIx++ % BOSS_PANELS.length] });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 
