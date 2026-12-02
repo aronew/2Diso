@@ -12,6 +12,11 @@ Object.assign(ENEMY_DEFS, {
 const BOSS_PANELS = [[2, 2, 0, 0], [1, 2, 0.5, 0], [2, 1, 0, 0.5], [2, 2, 0.5, 0.5], [1, 1, 0, 0]].map(([rx, ry, ox, oy]) => {
   const t = DETAIL.boss.clone(); t.repeat.set(rx, ry); t.offset.set(ox, oy); t.needsUpdate = true; return t; });
 let panelIx = 0;
+/* painted cloth folds for the Archivist robe: 2 folds per tile (highlight edge, lit band, mid, dark crease), hem darkens; module-level, never disposed */
+const ROBE_FOLDS = (() => { const c = document.createElement('canvas'); c.width = 32; c.height = 32; const q = c.getContext('2d');
+  for (let f = 0; f < 2; f++) { const x0 = f * 16; q.fillStyle = '#b8b8c8'; q.fillRect(x0, 0, 16, 32); q.fillStyle = '#e8e8f4'; q.fillRect(x0 + 1, 0, 2, 32); q.fillStyle = '#d4d4e2'; q.fillRect(x0 + 3, 0, 5, 32); q.fillStyle = '#8a8a9e'; q.fillRect(x0 + 11, 0, 3, 32); q.fillStyle = '#5a5a70'; q.fillRect(x0 + 14, 0, 2, 32); }
+  q.fillStyle = 'rgba(40,36,60,0.55)'; q.fillRect(0, 26, 32, 6); q.fillStyle = 'rgba(40,36,60,0.3)'; q.fillRect(0, 22, 32, 4);
+  const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; t.wrapS = THREE.RepeatWrapping; t.repeat.set(8, 1); return t; })();
 const tm = (c) => new THREE.MeshToonMaterial({ color: new THREE.Color(c).multiplyScalar(1.45), gradientMap: GRAD, map: BOSS_PANELS[panelIx++ % BOSS_PANELS.length] });
 function bx(p, w, h, d, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(cbox(w, h, d), m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
 function mesh(p, geo, m, x = 0, y = 0, z = 0) { const o = new THREE.Mesh(geo, m); o.position.set(x, y, z); o.castShadow = true; p.add(o); return o; }
@@ -46,7 +51,10 @@ export class Boss extends Enemy {
     } else if (this.type === 'archivist') {
       this.eyeMat = glow(0xd04aff, 3); this.coreMat = glow(0x5ce6ff, 3);
       const b = new THREE.Group(); r.add(b); P.body = b;
-      const robe = mesh(b, new THREE.CylinderGeometry(0.42, 1.0, 2.2, 8, 1, true), this.m(0x3a2c5a), 0, -0.4, 0); robe.material.side = THREE.DoubleSide; // robed archive-keeper
+      const rg = new THREE.CylinderGeometry(0.42, 1.0, 2.2, 16, 4, true), rp = rg.attributes.position; /* pleated robe: alternate verts pulled in, deeper toward the hem, so toon bands read as folds */
+      for (let i = 0; i < rp.count; i++) { const x = rp.getX(i), y = rp.getY(i), z = rp.getZ(i), a = Math.atan2(z, x), seg = Math.round((a + Math.PI) / (Math.PI * 2) * 16) % 2, depth = (1.1 - y) / 2.2; const k = 1 - seg * 0.26 * depth - (Math.sin(a * 3) * 0.04 * depth); rp.setXYZ(i, x * k, y + (seg ? 0.05 * depth : -0.03 * depth), z * k); }
+      rg.computeVertexNormals(); const cloth = new THREE.MeshToonMaterial({ color: new THREE.Color(0x3a2c5a).multiplyScalar(1.3), gradientMap: GRAD, flatShading: true, map: ROBE_FOLDS }); this.mats.push(cloth); /* cloth: no panel/rivet map */ const robe = mesh(b, rg, cloth, 0, -0.4, 0); robe.material.side = THREE.DoubleSide; // robed archive-keeper
+      const robeD = this.m(0x221a36); for (let i = 0; i < 14; i++) { const a = i / 14 * Math.PI * 2 + 0.11, len = 0.16 + ((i * 7) % 5) * 0.06; const rag = bx(b, 0.22, len, 0.05, robeD, Math.cos(a) * 0.97, -1.5 - len / 2 + 0.06, Math.sin(a) * 0.97); rag.rotation.y = -a + Math.PI / 2; } /* ragged dark hem */
       mesh(b, new THREE.CylinderGeometry(0.5, 0.42, 0.5, 8), plate, 0, 0.9, 0); // collar
       const head = mesh(b, new THREE.SphereGeometry(0.42, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.6), this.m(0xd8d0e8), 0, 1.15, 0.05); head.scale.set(1, 1.2, 1.1); // porcelain mask
       for (let i = 0; i < 6; i++) { const bk = mesh(b, cbox(0.22 + (i % 3) * 0.06, 0.5, 0.18), i % 2 ? plate : this.m(0x6a3a2a), -0.45 + i * 0.18, 0.62, -0.45); bk.rotation.z = (i - 2.5) * 0.06; } // book-spine stack on the back
