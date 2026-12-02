@@ -180,7 +180,7 @@ export class RookModel {
     if (this.gunCore) { const k = 2.6 + (s.charge || 0) * 4 + (s.heat || 0) * 2; const base = this.gunCore.userData.base || (this.gunCore.userData.base = this.gunCore.color.clone().multiplyScalar(1 / 3)); this.gunCore.color.copy(base).multiplyScalar(k); if (s.overheated) this.gunCore.color.setRGB(3, 0.6, 0.2); }
     this.flash = Math.max(0, this.flash - dt * 8);
     const f = this.flash, inv = s.invuln && !s.dashing ? (Math.sin(s.t * 40) > 0 ? 0.25 : 0) : 0;
-    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 1.2 + inv, b[1] + f * 1.1 + inv, b[2] + f * 1.1 + inv); }
+    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.55 + inv, b[1] + f * 0.12 + inv, b[2] + f * 0.14 + inv); /* hurt flash: red-hot tint, never a white silhouette */ }
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }

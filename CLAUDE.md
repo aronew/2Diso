@@ -295,4 +295,20 @@ These are all coherent but thin, so expanding them is fair game:
 
 Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-**Status:** the visual critic gave a PASS on stills at round 16, and the gameplay critic a PASS at round 3. **Next:** a motion and animation review, which has never been done. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
+**Status:** the visual critic gave a PASS on stills at round 16, and the gameplay critic a PASS at round 3.
+
+**Motion work so far:**
+
+- **Enemy pose layer:** a procedural, spring-driven pose layer in `Enemy.sync`.
+  - Windup: crouch, lean back and a building tremble.
+  - Attack: stretch forward with a lunge lean.
+  - Recover: sag, then a spring settle.
+  - Stagger: a recoil wobble.
+  - Bosses get it at reduced strength.
+- **Rook's hurt flash:** now a red-hot tint, not a white silhouette.
+- **God mode:** no longer pops "-0".
+- **Motion capture tools:**
+  - `tools/seq.mjs`: fixed-step sequential frames cropped around a subject.
+  - `tools/sheet.py`: builds a contact sheet from those frames.
+
+**Next:** a motion review by the critic. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.

@@ -278,7 +278,18 @@ export class Enemy {
   sync(dt) {
     const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
     this.yawJit ??= (Math.random() - 0.5) * 0.8; r.rotation.y = Math.PI / 2 - this.facing + (this.state === 'windup' || this.state === 'attack' || this.boss ? 0 : this.yawJit);
-    const sq = this.squash; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, 1 + sq * 0.3).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
+    // authored-feeling pose layer: anticipation (crouch + lean back + tremble), strike (stretch + lunge lean),
+    // recovery (sag, then spring settle), stagger (recoil wobble). Driven by state + stateT, critically damped.
+    const st = this.state, T = this.stateT; let tLean = 0, tStretch = 0, tremble = 0;
+    if (st === 'windup' || st === 'windup2') { const k = Math.min(1, T / 0.35); tLean = -0.38 * k; tStretch = -0.22 * k; tremble = 0.035 * k; }
+    else if (st === 'attack') { const k = Math.max(0, 1 - T / 0.25); tLean = 0.42 * k + 0.1; tStretch = 0.3 * k; }
+    else if (st === 'recover') { tLean = 0.16 * Math.max(0, 1 - T / 0.5); tStretch = -0.08; }
+    else if (st === 'stagger') { tLean = -0.3 * Math.sin(T * 18) * Math.exp(-T * 4); tStretch = -0.12 * Math.exp(-T * 6); }
+    if (this.boss) { tLean *= 0.35; tStretch *= 0.4; tremble *= 0.6; }
+    this.poseV ??= 0; this.pose ??= 0; this.poseV += ((tLean - this.pose) * 260 - this.poseV * 22) * dt; this.pose += this.poseV * dt; // spring (slight overshoot)
+    this.strV ??= 0; this.str ??= 0; this.strV += ((tStretch - this.str) * 300 - this.strV * 24) * dt; this.str += this.strV * dt;
+    const PB = this.parts.body; if (PB) { PB.rotation.x = this.pose; PB.position.x = tremble ? (Math.random() - 0.5) * tremble : 0; }
+    const sq = this.squash - this.str * 0.6; const fwd = 1 + this.str * 0.9; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, (1 + sq * 0.3) * fwd).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }
     // windup glow ramps eye intensity (readable tell), hit flash = white emissive

@@ -235,7 +235,7 @@ export class Player {
     this.hp -= amount; this.invuln = TUNING.hurtIFrames; this.model.flash = 1; g.audio.play('hurt'); g.shake(0.45); g.hitstop(0.08); g.hurtPulse = 1;
     const dx = this.pos.x - sx, dz = this.pos.z - sz, d = Math.hypot(dx, dz) || 1; this.vel.x = dx / d * 7; this.vel.z = dz / d * 7;
     if (!environmental) { this.state = 'stun'; this.stateT = 0; this.charging = false; this.charge = 0; this.burstLeft = 0; this.model.meleeSwing = -1; }
-    g.fx.sparks(this.pos.x, 0.9, this.pos.z, 10, [1, 0.15, 0.15], 5); g.popText(this.pos.x, this.pos.z, '-' + Math.round(amount), '#ff4a5a');
+    g.fx.sparks(this.pos.x, 0.9, this.pos.z, 10, [1, 0.15, 0.15], 5); if (amount >= 0.5) g.popText(this.pos.x, this.pos.z, '-' + Math.round(amount), '#ff4a5a');
     g.events.emit('playerHurt', amount);
     if (this.hp <= 0) { this.hp = 0; this.die(); }
     else if (this.hp < this.maxHp * 0.25) g.audio.play('lowHp');
