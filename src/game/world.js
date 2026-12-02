@@ -59,6 +59,8 @@ export class World {
     }
     return max;
   }
+  /* movement line: true if a circle of radius r can walk straight from a to b (low cover and pits block walking but not shots) */
+  walkLine(ax, az, bx, bz, r) { const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz), n = Math.ceil(L / 0.4); for (let i = 1; i <= n; i++) { const t = i / n; if (this.circleBlocked(ax + dx * t, az + dz * t, r)) return false; } return true; }
   los(ax, az, bx, bz) { const dx = bx - ax, dz = bz - az, L = Math.hypot(dx, dz); if (L < 0.01) return true; return this.raycast(ax, az, dx / L, dz / L, L) >= L - 0.01; }
 
   // macro floor variation: material zones from low-frequency noise, worn traffic lanes, grime at wall edges

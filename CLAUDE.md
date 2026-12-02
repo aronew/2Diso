@@ -262,6 +262,12 @@ From the round-8 report, highest priority first:
 - **Sexton wall trap:** if a boss push-out is blocked (moves less than half), `Player.slide` retries along ±1.0/1.6/2.2 rad, preferring Rook's heading. Frames inside the bell for a passive Rook at the north wall: 226 → 48.
 - **Scrapper standoff shimmer:** side hysteresis (`standSide` flips only past 0.8) plus a 0.3 u arrival dead zone: 46 → 0 direction flips per 2 s.
 
+**After round 7 (awaiting round 8):**
+
+- **Kiting gap.** Rook (6.2 u/s) outruns every melee enemy (Scrapper 4.4, Lurker 5, Knight 3), so lead alone can't land hits. `Enemy.track` now leads by the time to impact, capped at 0.5 s, which measured no change. The real fix is a **Knight shield rush**: a gap-closer from 3.4–7 u with line of sight. It has a 0.62 s line telegraph (6.2 × 1.1), tracks Rook until 0.36 s, travels at 13 u/s for at most 0.44 s for 0.8× damage, and has a 4 s cooldown.
+  - Measured (scratchpad `gameplay/rush.mjs`, `rushdodge.mjs`): a wide-circling kite draws 5 rushes and 1 hit in 30 s; a dash at any point in the tell is safe; a sidestep is safe from 0.2 s in; a stationary Rook is hit 2/2.
+- **Pathing bug (pre-existing):** `steer` used `world.los`, which ignores low cover and pits (`blocksShot`), so ground enemies walked into low rails. In the lab, a Knight stuck at 8.5 u in 2 of 3 runs. The new `world.walkLine(a, b, r)` samples `circleBlocked` every 0.4 u, cached per enemy for 0.2 s, and falls back to the flow field.
+
 ### Open items: gameplay
 
 - 4 of 25 fragments are still mostly stat bumps (Molten/Arc/Acid Rounds are status-chance enablers; Kindling's first half). Also converted: Ceramic Plating (+20 max HP; plates absorb one non-environmental hit and reform after 6 s without damage, `pl.plateReady`) and Ash Siphon (Ash Pulse kills refund 6 Ash), verified by scratchpad `gameplay/verbs2.mjs`. Converted after round 5: Executioner (melee executes <30% HP non-bosses, refunds a dash), Deadeye (+30% heavy, heavy kills vent all heat), Rust Bloom (corrode spreads on death within 2.6 u), Attrition (every 12th kill drops a repair cell). Verified by scratchpad `gameplay/verbs.mjs`.
