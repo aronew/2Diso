@@ -334,4 +334,16 @@ Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor
 - **Afterimages:** 3 at most, flat dark crimson, depth-tested behind Rook, with a 2-step fade.
 - **Chromatic aberration** is removed.
 
-**Next:** the motion review, round M2. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
+**Motion review M2:** FAIL. Hurt outline blink scored 9. Majors: the dash afterimage swallowed Rook, the slash crescent floated detached from the weapon, and the Scrapper coil was unverified because frames were dropped in capture.
+
+**Motion pass 3 (commit fbf4100):**
+
+- **Exact-frame capture:** `game.manualStep = true` stops the real-time loop. `tools/stepseq.mjs prefix "scene=..." "<setup js>" <count> <stepsPerShot> <subjectExpr>` steps exactly 1/60 s and saves 240×240 crops around the subject; the optional `LOG=<js expr>` env var logs per shot (`g` is the game). Then run `python3 tools/sheet.py prefix out.png`. **This is the correct way to verify motion**, because real-time headless capture drops frames.
+- **Lab capture gotcha:** `g.player.setPos(13,15)` in the lab leaves Rook stuck. Use the default spawn and drive movement with `g.input.scripted`; see the `pressed`/`endFrame` pattern in the session's capture commands.
+- **Dash echoes:**
+  - flat (110,20,40), then (58,12,24), up to 3, one every 0.06 s, offset 0.35 back along the dash;
+  - each echo stays hidden until Rook is more than 0.9 units away, so it never overprints him.
+  - Pushing echoes away from the camera does **not** work, because the floor occludes them.
+- **Other changes:** the slash crescent is centred on the hand; Rook breathes at idle; the hurt flash is red-dominant; Warden arm sway is 2 px.
+
+**Next:** read the M3 motion verdict, which was requested with sheets in the scratchpad `motion/` folder. Then work through the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
