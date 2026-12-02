@@ -295,7 +295,7 @@ These are all coherent but thin, so expanding them is fair game:
 
 Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor macro-variation, enemy separation, the crit crescent, and boss surfaces (including the `Boss.m()` bug). Run `git log --oneline | head` for the latest commits.
 
-**Status:** the visual critic gave a PASS on stills at round 16, and the gameplay critic a PASS at round 3.
+**Status:** the visual critic gave a PASS on stills at round 16 and on motion at round M5; the gameplay critic gave a PASS at round 3.
 
 **Motion work so far:**
 
@@ -346,4 +346,24 @@ Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor
   - Pushing echoes away from the camera does **not** work, because the floor occludes them.
 - **Other changes:** the slash crescent is centred on the hand; Rook breathes at idle; the hurt flash is red-dominant; Warden arm sway is 2 px.
 
-**Next:** read the M3 motion verdict, which was requested with sheets in the scratchpad `motion/` folder. Then work through the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
+**Motion reviews M3 and M4:** both narrow FAILs.
+- **M3:** all M2 majors were fixed. New major: the slash arc led the blade by about 100 ms.
+- **M4:** the arc sync was fixed. New major: the Scrapper ended its lunge inside Rook.
+
+**Motion passes 4–5 (commits 766c503 and 6453dde, plus a follow-up):**
+
+- **Slash arc:** spawns on the snap-through. Rook forces a limb key the moment the swing passes u ≥ 0.3, and the player spawns the arc on that same frame. It then fades in steps (1, 0.55, 0.25) across the follow-through.
+- **Carbine:** stowed (`gunMount.visible = false`) for the whole melee.
+- **Cleaver:** has a pale blade head with a dark edge.
+- **Scrapper strike:** a low forward lunge (`tFwd` body offset, small pitch). The coil is a low crouch.
+- **Hero separation (`Enemy.separate`):**
+  - Non-boss, tangible enemies are pushed out to `radius*1.25 + hero radius + 0.15`. Only the enemy moves.
+  - Velocity into Rook is cancelled.
+  - The Scrapper lunge stops at contact and recoils.
+- **Scrapper cooldown standoff:** it parks about 1.9 units away on Rook's screen-left or screen-right (axis `(1,0,-1)/√2`), never in front of him in depth. Its blades stay tucked while circling.
+- **Hurt flash:** a red multiply on the material colour (green and blue ×(1−0.75f)) plus a small red emissive. Dark armour stays dark.
+- **Gun core:** dims to 35% during the dash, inside the keyed core update. **Don't cache `gunCore` colours elsewhere**, because that overrides the charge and heat glow.
+
+**Motion review M5: PASS.** All six motion criteria scored 9. The critic's caveats: stepped stills only; hit-stop, shake, audio and real-time feel are unassessed. Its remaining minors were blade reach during the standoff and a slightly pink flash; both were addressed afterwards. An optional 1-frame cleaver glint is still open.
+
+**Next:** the round-16 minors. The per-part boss panel variation is done (commit 8d68418). Still to do: folds in the Archivist robe and more hub prop density. After that, the gameplay open items (fragments that are still flat stat bumps, the weight of light shots) and the gaps from the brief (onboarding, quests, audio).

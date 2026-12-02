@@ -171,8 +171,8 @@ export class Enemy {
     switch (this.type) {
       case 'scrapper': {
         if (this.state === 'idle' || this.state === 'chase') {
-          this.state = 'chase';
-          if (this.cd > 0 && dist < 1.8) { /* cooldown standoff: back off and circle instead of parking on Rook */ const a = Math.atan2(this.pos.z - pl.pos.z, this.pos.x - pl.pos.x) + (this.yawJit > 0 ? 0.5 : -0.5); this.steer(sdt, pl.pos.x + Math.cos(a) * 1.9, pl.pos.z + Math.sin(a) * 1.9, d.speed * 0.55); this.face(this.toP, sdt); }
+          this.state = 'chase'; this.standoff = this.cd > 0 && dist < 2.2;
+          if (this.cd > 0 && dist < 1.8) { /* cooldown standoff: back off and circle instead of parking on Rook */ const sd = (this.pos.x - pl.pos.x) - (this.pos.z - pl.pos.z), sg = Math.abs(sd) > 0.1 ? Math.sign(sd) : (this.yawJit > 0 ? 1 : -1), j = this.yawJit * 0.6; /* park on Rook's screen-left/right, never in front of him in depth */ this.steer(sdt, pl.pos.x + (0.7071 * sg + j * 0.3) * 1.9, pl.pos.z + (-0.7071 * sg + j * 0.3) * 1.9, d.speed * 0.55); this.face(this.toP, sdt); }
           else { this.steer(sdt, pl.pos.x, pl.pos.z, d.speed); this.face(Math.atan2(this.vel.z, this.vel.x), sdt); }
           if (dist < 3.2 && this.cd <= 0 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) && g.claimAttack(this)) { this.setState('windup'); this.lungeA = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: this.toP, len: 3.6, w: 0.9, dur: 0.48 }); g.audio.play('telegraph'); }
         } else if (this.state === 'windup') {
@@ -303,7 +303,7 @@ export class Enemy {
       // per-type limb keys (held between steps)
       const moving = Math.hypot(this.vel.x, this.vel.z) > 0.6, beat = Math.floor(t / 0.6) % 2;
       if (P.legs && this.type === 'scrapper') P.legs.forEach((L, i) => { L.L.rotation.x = moving ? Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 : wind ? (L.f < 0 ? 0.35 * L.s : 0) : (Math.floor(t / 0.3) % P.legs.length === i ? 0.25 : 0); L.L.rotation.z = wind && L.f < 0 ? 0.25 * L.s : 0; });
-      if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (wind ? -0.95 : st === 'attack' ? 0.65 : beat ? 0.12 : 0.02) * (i ? 1 : -1); A.rotation.x = wind ? -0.35 : 0; });
+      if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (wind ? -0.95 : st === 'attack' ? 0.65 : this.standoff && st === 'chase' ? -0.6 : beat ? 0.12 : 0.02) * (i ? 1 : -1); /* blades tucked while circling close */ A.rotation.x = wind ? -0.35 : 0; });
       if (P.ring) P.ring.rotation.z += adt * 4;
       if (P.arms) P.arms.forEach((A, i) => { A.rotation.x = wind ? -2.6 * Math.min(1, Math.ceil(T * 6) / 3) : st === 'attack' ? 0.45 : st === 'recover' ? 0.25 : ((beat + i) % 2) * 0.17; });
       if (this.coreMat) { const c = (2.2 * (beat ? 1.15 : 0.85) + wind * 3) * (this.boss ? 0.6 : 1); this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
