@@ -241,6 +241,13 @@ export function buildHubLevel(game, save) {
   // crew quarters & mess
   R('bunk', 47, 28.5); R('bunk', 50, 28.5); R('locker', 59.5, 33, -Math.PI / 2); R('table', 55.5, 34.5);
   for (const [x, z] of [[24.5, 15.5], [27.5, 15.5], [24.5, 19.5], [27.5, 19.5], [36.5, 15.5], [39.5, 15.5], [36.5, 19.5], [39.5, 19.5]]) R('stool', x, z);
+  // side-room density pass (round-16 minor): wall-hugging clusters; door lanes + station approaches kept clear
+  for (const [kind, x, z, rot] of [
+    ['crate', 15.5, 21.5], ['barrel', 3.5, 16.5], ['barrel', 3.6, 17.3], ['cables', 12.5, 20.5, 0.6], ['table', 14.5, 19.5], ['crate', 9.5, 13.4], ['lamp', 18.5, 21.5], ['locker', 18.4, 13.6, -Math.PI / 2], // forge & armory
+    ['console', 49.5, 13.5], ['cargo', 59.5, 16.5], ['crate', 58.5, 13.6], ['barrel', 45.5, 21.5], ['barrel', 46.3, 21.8], ['cables', 57.5, 21.6, 1.0], ['rack', 45.6, 14.2, Math.PI / 2], ['lamp', 60.5, 14.5], // engineering
+    ['bed', 13.5, 34.6], ['table', 9.5, 35.5], ['locker', 5.3, 35.5, Math.PI / 2], ['crate', 3.6, 33.5], ['barrel', 8.5, 27.6], ['plant', 3.6, 29.2], ['console', 15.2, 31], // medbay
+    ['bunk', 57, 28.5], ['stool', 54.4, 35.4], ['stool', 56.6, 35.4], ['bookshelf', 60.4, 30, -Math.PI / 2], ['crate', 45.6, 35.5], ['cables', 49, 34, 0.5], ['barrel', 47.6, 35.6], ['plant', 45.6, 27.6], // crew quarters
+  ]) R(kind, x, z, rot);
   // hangar: cargo, landing lights along the pad
   R('cargo', 23.5, 32); R('cargo', 40.5, 33); R('generator', 41.5, 38.5);
   for (let x = 26; x < 39; x += 3) { R('landingLight', x + 0.5, 41.5); }
