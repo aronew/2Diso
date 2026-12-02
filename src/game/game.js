@@ -183,7 +183,7 @@ export class Game {
   damage(e, info) {
     if (e.dead || e.intangible) return; let amt = info.amount * e.dmgMul(info);
     const r = this.run?.mods;
-    if (r) { if (r.mark && (info.src === 'heavy' || info.heavy)) e.markUntil = this.time + 4; if (e.markUntil > this.time) amt *= 1 + r.mark; if (r.execute && e.hp < e.maxHp * 0.3) amt *= 1.5; if (r.corrodeBonus && e.status.corrode) amt *= 1 + r.corrodeBonus; if (r.faultLine && info.crit && e.status.corrode) amt *= 1.5; if (info.src === 'heavy') amt *= 1; }
+    if (r) { if (r.mark && (info.src === 'heavy' || info.heavy)) e.markUntil = this.time + 4; if (e.markUntil > this.time) amt *= 1 + r.mark; if (r.execute && e.hp < e.maxHp * 0.3) { amt *= 1.5; if (info.src === 'melee' && !e.boss) { amt = Math.max(amt, e.hp + 1); info.executed = true; } } if (r.corrodeBonus && e.status.corrode) amt *= 1 + r.corrodeBonus; if (r.faultLine && info.crit && e.status.corrode) amt *= 1.5; if (info.src === 'heavy') amt *= 1; }
     if (amt <= 0) { if (!info.dot) { this.fx.sparks(info.x ?? e.pos.x, 1, info.z ?? e.pos.z, 3, [0.8, 0.8, 1], 3); this.audio.play('shieldHit'); } return; }
     e.hp -= amt; if (!info.dot) e.onHit(info);
     if (this.mode === 'lab') { (this.dpsLog ||= []).push([this.time, amt]); }
@@ -198,7 +198,10 @@ export class Game {
       this.addAsh(info.src === 'melee' ? 3 : 0.6 * (amt / 10));
     }
     if (this.save.settings.dmgNumbers) this.dmgNumber(e, amt, info.crit, info.dot);
-    if (e.hp <= 0) e.die();
+    if (e.hp <= 0) { /* verb fragments that fire on the kill */
+      if (r?.execute && info.executed) { const pl = this.player; pl.dashCharges = Math.min(TUNING.dashCharges + (r.dashBonus || 0), pl.dashCharges + 1); this.popText(e.pos.x, e.pos.z, 'EXECUTE', '#ffd36a'); this.hitstop(0.09); }
+      if (r?.heavyVent && info.heavy && this.player.heat > 0) { this.player.heat = 0; this.popText(this.player.pos.x, this.player.pos.z, 'VENTED', '#5ce6ff'); this.audio.play('perfectDodge'); }
+      e.die(); }
   }
   dmgNumber(e, amt, crit, dot) {
     // merge rapid hits into one rising number per enemy (keeps the screen readable)
@@ -293,7 +296,9 @@ export class Game {
   onEnemyDeath(e, silent) {
     this.releaseAttack(e); const lm = this.run?.mods?.lootMul || 1;
     if (this.run) { this.run.kills++; const d = e.def; this.dropAsh(e.pos.x, e.pos.z, Math.round(d.ash * lm)); this.dropScrap(e.pos.x, e.pos.z, Math.round(d.scrap * lm)); if (Math.random() < 0.09 || e.elite) this.addPickup('health', e.pos.x, e.pos.z, e.elite ? 25 : 12);
-      if (this.run.mods.pyre && e.status.burn) this.explode(e.pos.x, e.pos.z, 2, 25, 'player'); }
+      if (this.run.mods.pyre && e.status.burn) this.explode(e.pos.x, e.pos.z, 2, 25, 'player');
+      if (this.run.mods.rustSpread && e.status.corrode) { let n = 0; for (const o of this.enemies) if (o !== e && !o.dead && Math.hypot(o.pos.x - e.pos.x, o.pos.z - e.pos.z) < 2.6) { o.applyStatus('corrode'); n++; } if (n) this.fx.ring(e.pos.x, e.pos.z, [0.6, 1.4, 0.3], 2.6, 0.35); }
+      if (this.run.mods.attritionCell && this.run.kills % 8 === 0) this.addPickup('health', e.pos.x, e.pos.z, 10); }
     if (!e.boss) this.hitstop(e.elite ? 0.12 : 0.045); else { for (const o of this.enemies) if (o !== e && !o.dead) o.die(true); this.slowmo(2, 0.2); this.hitstop(0.3); this.flash(0.6, '#ffffff'); this.shake(1); for (let i = 0; i < 6; i++) this.after(i * 0.18, () => this.fx.explosion(e.pos.x + (Math.random() - 0.5) * 3, 1, e.pos.z + (Math.random() - 0.5) * 3, 1.5)); }
     if (this.run?.mods.killRush) { this.player.rushUntil = this.time + 2; this.player.dashCharges = TUNING.dashCharges; }
     this.events.emit('enemyKilled', e);

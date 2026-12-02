@@ -262,7 +262,7 @@ From the round-8 report, highest priority first:
 
 ### Open items: gameplay
 
-- 10 of 25 fragments are still flat stat bumps; turn more of them into verbs.
+- 6 of 25 fragments are still flat stat bumps (Molten/Arc/Acid Rounds, Ceramic Plating, Ash Siphon, Kindling's first half); turn more into verbs. Converted after round 5: Executioner (melee executes <30% HP non-bosses, refunds a dash), Deadeye (+30% heavy, heavy kills vent all heat), Rust Bloom (corrode spreads on death within 2.6 u), Attrition (every 8th kill drops a repair cell). Verified by scratchpad `gameplay/verbs.mjs`.
 - Light shots still feel a bit weightless (a micro-hitstop was added in pass 3).
 - Dash afterimages clone the whole Rook model each time (minor allocation).
 
