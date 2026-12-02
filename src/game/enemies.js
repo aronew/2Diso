@@ -151,10 +151,13 @@ export class Enemy {
   separate(dt) {
     const pl = this.g.player; /* hero body: enemies never stand inside Rook (M4) — only the enemy is moved */
     if (pl && !pl.dead && !this.boss && !this.intangible && this.state !== 'spawn') { const hx = this.pos.x - pl.pos.x, hz = this.pos.z - pl.pos.z, hd = Math.hypot(hx, hz) || 0.001, hmin = this.radius * 1.25 + pl.radius + 0.15; /* visual footprint (legs/blades) exceeds the collision radius */
-      if (hd < hmin) { const k = hmin - hd; this.g.world.moveCircle(this.pos, hx / hd * k, hz / hd * k, this.radius * 0.9); const vn = (this.vel.x * hx + this.vel.z * hz) / hd; if (vn < 0) { this.vel.x -= vn * hx / hd; this.vel.z -= vn * hz / hd; } } }
+      if (hd < hmin && !pl.dashing) { /* dash passes through bodies (Relay/Static Step need contact); afterwards overlap splits by weight: heavies and spires hold, Rook gives way (R4 M1/M2) */
+        const k = hmin - hd, w = this.def.speed === 0 ? 1 : Math.min(1, this.def.weight * (this.def.flying ? 0.5 : 1)), kp = Math.min(k * w, 7 * dt); this.g.world.moveCircle(this.pos, hx / hd * (k - kp), hz / hd * (k - kp), this.radius * 0.9); if (kp > 0.001) pl.push(-hx / hd, -hz / hd, kp); const vn = (this.vel.x * hx + this.vel.z * hz) / hd; if (vn < 0) { this.vel.x -= vn * hx / hd; this.vel.z -= vn * hz / hd; } } }
     for (const o of this.g.enemies) { if (o === this || o.dead || this.boss || o.boss) continue; const ox = this.pos.x - o.pos.x, oz = this.pos.z - o.pos.z, od = Math.hypot(ox, oz) || 0.001, min = (this.radius + o.radius) * 0.95; if (od < min) { const k = (min - od) * 0.5 * Math.min(1, dt * 12); const sd = (ox - oz) * 0.7071, sgn = Math.abs(sd) > 0.05 ? Math.sign(sd) : (this.yawJit > 0 ? 1 : -1); this.g.world.moveCircle(this.pos, (ox / od * 0.3 + 0.7071 * sgn * 0.7) * k, (oz / od * 0.3 - 0.7071 * sgn * 0.7) * k, this.radius * 0.9); } } }
   move(dt) { this.separate(dt); const r = this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius * 0.9); if (r.hitX) this.vel.x *= -0.3; if (r.hitZ) this.vel.z *= -0.3; }
   telegraph(o) { return this.g.telegraph({ owner: this, ...o }); }
+  /* windup tracking: steer the committed attack angle toward Rook's predicted position until the lock point, then hold (R4 M3) */
+  track(lockT, rate, sdt) { if (this.stateT >= lockT) return; const pl = this.g.player, px = pl.pos.x + pl.vel.x * 0.25 - this.pos.x, pz = pl.pos.z + pl.vel.z * 0.25 - this.pos.z, ta = Math.atan2(pz, px), da = Math.atan2(Math.sin(ta - this.lungeA), Math.cos(ta - this.lungeA)); this.lungeA += Math.max(-rate * sdt, Math.min(rate * sdt, da)); if (this.tg) this.tg.ang = this.lungeA; }
   shoot(a, speed, opts = {}) {
     const g = this.g, h = opts.y ?? (this.def.flying ? 1.0 : 0.8);
     const col = opts.col || (this.type === 'siren' || this.type === 'lurker' ? [2.6, 0.5, 3.2] : [3.2, 0.9, 0.35]);
@@ -176,7 +179,7 @@ export class Enemy {
           else { this.steer(sdt, pl.pos.x, pl.pos.z, d.speed); this.face(Math.atan2(this.vel.z, this.vel.x), sdt); }
           if (dist < 3.2 && this.cd <= 0 && g.world.los(this.pos.x, this.pos.z, pl.pos.x, pl.pos.z) && g.claimAttack(this)) { this.setState('windup'); this.lungeA = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: this.toP, len: 3.6, w: 0.9, dur: 0.48 }); g.audio.play('telegraph'); }
         } else if (this.state === 'windup') {
-          this.vel.multiplyScalar(0.8); this.face(this.lungeA, sdt, 20); this.squash = -0.3;
+          this.vel.multiplyScalar(0.8); this.track(0.3, 5, sdt); this.face(this.lungeA, sdt, 20); this.squash = -0.3;
           if (this.stateT > 0.48) { this.setState('attack'); this.vel.set(Math.cos(this.lungeA) * 13, 0, Math.sin(this.lungeA) * 13); g.audio.play('swing'); this.hitDone = false; }
         } else if (this.state === 'attack') {
           if (!this.hitDone && this.melee(0.9, 1.6, d.dmg)) this.hitDone = true;
@@ -224,7 +227,7 @@ export class Enemy {
           if (this.cd <= 0 && dist < 9 && g.claimAttack(this)) { this.setState('blink'); this.intangible = true; g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.8, 0.3, 1], 4); g.audio.play('dash'); } }
         else if (this.state === 'blink') { this.root.visible = this.stateT > 0.35; if (this.stateT > 0.3 && !this.blinked) { this.blinked = true; for (let k = 0; k < 8; k++) { const a = pl.aimAngle + Math.PI + (Math.random() - 0.5) * 1.2 + k * 0.8; const tx = pl.pos.x + Math.cos(a) * 2, tz = pl.pos.z + Math.sin(a) * 2; if (g.world.walkableAt(tx, tz)) { this.pos.x = tx; this.pos.z = tz; break; } } g.fx.sparks(this.pos.x, 1, this.pos.z, 10, [0.8, 0.3, 1], 4); }
           if (this.stateT > 0.4) { this.intangible = false; this.blinked = false; this.root.visible = true; this.setState('windup'); this.lungeA = this.toP; this.tg = this.telegraph({ shape: 'cone', x: this.pos.x, z: this.pos.z, ang: this.toP, r: 2.2, arc: 1.8, dur: 0.42 }); g.audio.play('telegraph'); } }
-        else if (this.state === 'windup') { this.face(this.lungeA, sdt, 20); if (this.stateT > 0.42) { this.setState('attack'); this.vel.set(Math.cos(this.lungeA) * 6, 0, Math.sin(this.lungeA) * 6); g.audio.play('swing'); this.hitDone = false; } }
+        else if (this.state === 'windup') { this.track(0.26, 6, sdt); this.face(this.lungeA, sdt, 20); if (this.stateT > 0.42) { this.setState('attack'); this.vel.set(Math.cos(this.lungeA) * 6, 0, Math.sin(this.lungeA) * 6); g.audio.play('swing'); this.hitDone = false; } }
         else if (this.state === 'attack') { if (!this.hitDone && this.melee(2.0, 1.8, d.dmg)) this.hitDone = true; if (this.stateT > 0.2) this.setState('recover'); }
         else if (this.state === 'recover') { if (this.stateT > 0.7) { this.setState('chase'); this.cd = 2 + Math.random(); g.releaseAttack(this); } }
         break;
@@ -249,7 +252,7 @@ export class Enemy {
       case 'knight': { // shield blocks frontal shots; punish by flanking or heavy stagger
         if (this.state === 'idle' || this.state === 'chase') { this.state = 'chase'; this.steer(sdt, pl.pos.x, pl.pos.z, d.speed, 8); this.face(this.toP, sdt, 4);
           if (dist < 2.6 && this.cd <= 0 && g.claimAttack(this)) { this.setState('windup'); this.lungeA = this.toP; this.tg = this.telegraph({ shape: 'cone', x: this.pos.x, z: this.pos.z, ang: this.toP, r: 2.6, arc: 2.2, dur: 0.6, follow: this }); g.audio.play('telegraph'); } }
-        else if (this.state === 'windup') { this.face(this.lungeA, sdt, 6); if (this.tg) this.tg.ang = this.facing; if (this.stateT > 0.6) { this.setState('attack'); this.vel.set(Math.cos(this.facing) * 8, 0, Math.sin(this.facing) * 8); g.audio.play('swing'); this.hitDone = false; } }
+        else if (this.state === 'windup') { this.track(0.38, 4, sdt); this.face(this.lungeA, sdt, 6); if (this.tg) this.tg.ang = this.facing; if (this.stateT > 0.6) { this.setState('attack'); this.vel.set(Math.cos(this.facing) * 8, 0, Math.sin(this.facing) * 8); g.audio.play('swing'); this.hitDone = false; } }
         else if (this.state === 'attack') { if (!this.hitDone && this.melee(2.4, 2.2, d.dmg)) this.hitDone = true; if (this.stateT > 0.25) this.setState('recover'); }
         else if (this.state === 'recover') { if (this.stateT > 0.8) { this.setState('chase'); this.cd = 1.4; g.releaseAttack(this); } }
         break;

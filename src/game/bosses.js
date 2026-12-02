@@ -184,7 +184,7 @@ export class Boss extends Enemy {
       case 'charge': {
         if (A.n === 0) { A.n = 1; A.a = this.toP; this.tg = this.telegraph({ shape: 'line', x: this.pos.x, z: this.pos.z, ang: A.a, len: 12, w: 2.0, dur: 0.75 }); g.audio.play('telegraph'); this.squash = -0.3; }
         this.face(A.a, sdt, 20);
-        if (A.t > 0.75 && A.t < 1.35) { this.vel.set(Math.cos(A.a) * 17, 0, Math.sin(A.a) * 17); if (Math.random() < 0.5) g.spawnFirePatch(this.pos.x, this.pos.z, P2 ? 4 : 2.5); if (!A.hit && this.dist < this.radius + 0.8) { A.hit = pl.hurt(this.def.dmg, this.pos.x, this.pos.z, { melee: true }); } }
+        if (A.t > 0.75 && A.t < 1.35) { this.noBlockT = g.time + 0.25; /* charge passes through Rook: no carrying (R4) */ this.vel.set(Math.cos(A.a) * 17, 0, Math.sin(A.a) * 17); if (Math.random() < 0.5) g.spawnFirePatch(this.pos.x, this.pos.z, P2 ? 4 : 2.5); if (!A.hit && this.dist < this.radius + 0.8) { A.hit = pl.hurt(this.def.dmg, this.pos.x, this.pos.z, { melee: true }); } }
         if (A.t > 1.35 && A.n === 1) { A.n = 2; this.vel.multiplyScalar(0.1); g.shake(0.4); g.audio.play('slam'); }
         if (A.t > 2.0) done = true; break;
       }
