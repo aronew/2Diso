@@ -122,7 +122,10 @@ export class Player {
   slide(dt) { this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius);
     for (const e of this.g.enemies) { /* grounded bosses are solid: Rook can't stand inside the bell/footprint (R18) */
       if (!e.boss || e.dead || e.intangible || e.def?.flying || (e.noBlockT || 0) > this.g.time) continue; const dx = this.pos.x - e.pos.x, dz = this.pos.z - e.pos.z, dd = Math.hypot(dx, dz) || 0.001, min = e.radius * 0.95 + this.radius;
-      if (dd < min) this.push(dx / dd, dz / dd, Math.min(min - dd, 0.6)); } }
+      if (dd < min) { const k = Math.min(min - dd, 0.6), ox = this.pos.x, oz = this.pos.z; this.push(dx / dd, dz / dd, k);
+        if (Math.hypot(this.pos.x - ox, this.pos.z - oz) < k * 0.5) { /* pinned against a wall: escape sideways along the wall, preferring Rook's own heading (R5 Sexton trap) */ const base = Math.atan2(dz, dx), pref = Math.hypot(this.vel.x, this.vel.z) > 0.5 ? Math.atan2(this.vel.z, this.vel.x) : null; let best = null, bd = 1e9;
+          for (const da of [1.0, -1.0, 1.6, -1.6, 2.2, -2.2]) { const a = base + da, sc = pref == null ? Math.abs(da) : Math.abs(Math.atan2(Math.sin(a - pref), Math.cos(a - pref))); if (sc < bd && !this.g.world.circleBlocked(ox + Math.cos(a) * 0.15, oz + Math.sin(a) * 0.15, this.radius)) { bd = sc; best = a; } }
+          if (best != null) { this.pos.x = ox; this.pos.z = oz; this.push(Math.cos(best), Math.sin(best), k); } } } } }
   /* wall-safe push: sub-stepped so a large correction can never tunnel through a wall or locked door (gameplay R4 C1) */
   push(nx, nz, k) { const steps = Math.ceil(k / 0.15); for (let i = 0; i < steps; i++) { const r = this.g.world.moveCircle(this.pos, nx * k / steps, nz * k / steps, this.radius); if (r.hitX && r.hitZ) break; } }
   startDash(ang) {
