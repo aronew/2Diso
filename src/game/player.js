@@ -121,14 +121,15 @@ export class Player {
   slide(dt) { this.g.world.moveCircle(this.pos, this.vel.x * dt, this.vel.z * dt, this.radius); }
   startDash(ang) {
     const g = this.g; this.state = 'dash'; this.stateT = 0; this.dashAng = ang; this.dashCharges--; this.relayUsed = false; this.invuln = Math.max(this.invuln, TUNING.dashIFrames);
-    this.charging = false; this.charge = 0; this.burstLeft = 0; g.audio.play('dash'); g.fx.dust(this.pos.x, this.pos.z, 6); this.ghost();
+    this.charging = false; this.charge = 0; this.burstLeft = 0; g.audio.play('dash'); g.fx.dust(this.pos.x, this.pos.z, 6);
     this.g.events.emit('dash');
   }
   ghost() {
     // afterimage: flat dark-crimson silhouette, depth-tested and offset behind Rook so it never draws over him
-    const obj = this.model.root.clone(true); const mat = new THREE.MeshBasicMaterial({ color: 0x6e1622, transparent: true, opacity: 0.6, depthWrite: false });
+    const obj = this.model.root.clone(true); const mat = new THREE.MeshBasicMaterial({ color: 0x6e1428 });
     obj.traverse((o) => { if (o.isMesh) { o.material = mat; o.castShadow = false; o.onBeforeRender = () => {}; } o.layers.set(1); });
-    const da = this.dashAng ?? this.aimAngle; obj.position.x -= Math.cos(da) * 0.22; obj.position.z -= Math.sin(da) * 0.22; this.g.scene.add(obj); this.ghosts.push({ obj, t: 0, mat });
+    const da = this.dashAng ?? this.aimAngle; obj.position.x -= Math.cos(da) * 0.35; obj.position.z -= Math.sin(da) * 0.35;
+    obj.visible = false; /* echoes only appear once Rook has cleared them, so they never overprint his silhouette */ this.g.scene.add(obj); this.ghosts.push({ obj, t: 0, mat });
   }
   nearMiss(p) { // perfect dodge: projectile grazes during the first 60% of the dash
     if (this.perfectCd > 0 || !this.dashing || this.stateT > TUNING.dashTime * 0.6) return; this.perfectCd = 1.2; const g = this.g;
@@ -262,7 +263,7 @@ export class Player {
     if (rp && !input?.usingPad) this.reticle.position.set(rp.x, 0.03, rp.z); else this.reticle.position.set(this.pos.x + Math.cos(this.aimAngle) * 3.5, 0.03, this.pos.z + Math.sin(this.aimAngle) * 3.5);
     this.reticle.rotation.z = this.g.time * 2; const rs = 1 + this.charge * 0.8; this.reticle.scale.setScalar(rs);
     const L = 6; this.laser.position.set(this.pos.x + Math.cos(this.aimAngle) * L / 2, 0.05, this.pos.z + Math.sin(this.aimAngle) * L / 2); this.laser.scale.x = L; this.laser.rotation.z = -this.aimAngle; this.laser.material.opacity = 0.15 + this.charge * 0.5;
-    for (let i = this.ghosts.length - 1; i >= 0; i--) { const gh = this.ghosts[i]; gh.t += dt; gh.mat.opacity = gh.t / 0.28 < 0.5 ? 0.6 : 0.3; /* 2-step fade, no smooth alpha ramp */ if (gh.t > 0.28) { this.g.scene.remove(gh.obj); gh.mat.dispose(); this.ghosts.splice(i, 1); } }
+    for (let i = this.ghosts.length - 1; i >= 0; i--) { const gh = this.ghosts[i]; gh.t += dt; gh.obj.visible = Math.hypot(gh.obj.position.x - this.pos.x, gh.obj.position.z - this.pos.z) > 0.9; gh.mat.color.setHex(gh.t / 0.28 < 0.5 ? 0x6e1428 : 0x3a0c18); /* 2 flat colour steps, hard edges */ if (gh.t > 0.28) { this.g.scene.remove(gh.obj); gh.mat.dispose(); this.ghosts.splice(i, 1); } }
     // footstep light from the Ash Core: rook carries a small warm light so they always read
     this.g.lights.push(this.pos.x + 1.6, 3.2, this.pos.z + 1.6, this.g.heroLightCol, 1.1 + this.charge * 1.5, 6.5);
   }

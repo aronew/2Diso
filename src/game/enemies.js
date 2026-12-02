@@ -298,7 +298,7 @@ export class Enemy {
       if (P.legs && this.type === 'scrapper') P.legs.forEach((L, i) => { L.L.rotation.x = moving ? Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 : wind ? (L.f < 0 ? 0.35 * L.s : 0) : (Math.floor(t / 0.3) % P.legs.length === i ? 0.25 : 0); L.L.rotation.z = wind && L.f < 0 ? 0.25 * L.s : 0; });
       if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (wind ? -0.95 : st === 'attack' ? 0.65 : beat ? 0.12 : 0.02) * (i ? 1 : -1); A.rotation.x = wind ? -0.35 : 0; });
       if (P.ring) P.ring.rotation.z += adt * 4;
-      if (P.arms) P.arms.forEach((A, i) => { A.rotation.x = wind ? -2.6 * Math.min(1, Math.ceil(T * 6) / 3) : st === 'attack' ? 0.45 : st === 'recover' ? 0.25 : ((beat + i) % 2) * 0.08; });
+      if (P.arms) P.arms.forEach((A, i) => { A.rotation.x = wind ? -2.6 * Math.min(1, Math.ceil(T * 6) / 3) : st === 'attack' ? 0.45 : st === 'recover' ? 0.25 : ((beat + i) % 2) * 0.17; });
       if (this.coreMat) { const c = (2.2 * (beat ? 1.15 : 0.85) + wind * 3) * (this.boss ? 0.6 : 1); this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
       if (P.shards) P.shards.forEach((sh2, i) => { const a = t * 6 + i * Math.PI / 2; sh2.position.set(Math.cos(a) * 0.32, Math.sin(a * 0.7) * 0.15, Math.sin(a) * 0.32); sh2.rotation.set(a, a, 0); });
       if (P.blades && this.type === 'lurker') P.blades.forEach((A, i) => { A.rotation.x = wind ? -1.2 : st === 'attack' ? 0.8 : -0.2 + beat * 0.06; A.rotation.y = (i ? 1 : -1) * 0.2; });

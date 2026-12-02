@@ -152,7 +152,7 @@ export class RookModel {
       const sw = Math.sin(ph + (L.s > 0 ? 0 : Math.PI)) * 0.75 * sp * backward;
       L.hip.rotation.x = -sw; L.knee.rotation.x = Math.max(0, Math.sin(ph + (L.s > 0 ? 0 : Math.PI) - 1.2)) * 0.9 * sp;
     }
-    const bob = Math.abs(Math.sin(ph)) * 0.05 * sp; // ~1 native px footfall bob
+    const bob = Math.abs(Math.sin(ph)) * 0.05 * sp + (sp < 0.05 ? (Math.floor(s.t / 0.7) % 2) * 0.032 : 0); /* footfall bob + stepped idle breathing (1 native px) */
     const breathe = Math.sin(s.t * 2.2) * 0.008;
     this.squash += ((s.dashing ? 1 : 0) - this.squash) * Math.min(1, dt * 20);
     this.body.position.y = bob + breathe - this.squash * 0.12;
@@ -186,7 +186,7 @@ export class RookModel {
   }
   updateFlash(s) { // hurt flash lasts <=2 frames (33 ms); i-frames are shown by a red outline blink in the pipeline, never a body tint
     this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
-    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.55, b[1] + f * 0.12, b[2] + f * 0.14); }
+    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.38, b[1] + f * 0.04, b[2] + f * 0.05); }
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }
