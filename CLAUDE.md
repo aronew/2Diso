@@ -311,4 +311,27 @@ Visual passes 9–16 then followed: the Kharon red fix, mess-hall density, floor
   - `tools/seq.mjs`: fixed-step sequential frames cropped around a subject.
   - `tools/sheet.py`: builds a contact sheet from those frames.
 
-**Next:** a motion review by the critic. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.
+**Motion review M1:** FAIL, scores 5–7. The critic's findings:
+
+- Idles were dead.
+- The Scrapper windup was a glow blob.
+- Rook's slash had no body action.
+- The hurt tint erased Rook.
+- Continuous 60 fps interpolation read as rigged 3D.
+
+**Motion pass 2, in response (pushed):**
+
+- **Animate on twelves:** enemy pose and limb keys, and Rook's limbs, cloak and swing, advance in held 1/12 s steps. Position and aim stay at 60 fps.
+- **Enemy keys:**
+  - Coil: drop 2 px, lean back, 1 px alternating tremble at 15 Hz.
+  - Strike: snap to full stretch.
+  - Recover: held sag.
+  - Idles: stepped 2-pose bob, alternating arm sway, one leg shifting at a time, ±15% core pulse.
+- **Eye tells:** a 2-state strobe kept below the bloom threshold. The glow blob is gone.
+- **Rook's cleaver:** pull-back key, +0.4 torso twist, lunge lean and held follow-through. The flat orange wedge is replaced by the tapered 3-tone crescent.
+- **Cloak and bob:** cloak lag is larger, and footfall bob is about 1 px.
+- **Hurt feedback:** the flash lasts at most 2 frames. I-frames show as a **red outline blink** (pipeline `uHeroOutline`), not a body tint.
+- **Afterimages:** 3 at most, flat dark crimson, depth-tested behind Rook, with a 2-step fade.
+- **Chromatic aberration** is removed.
+
+**Next:** the motion review, round M2. Capture frame sequences or contact sheets of enemy windup → attack → recover, plus Rook's dash and melee, in `g.fixedStep=1/60` mode. Then the round-16 minors: vary the boss panel layout per part, add folds to the Archivist robe, and raise hub prop density.

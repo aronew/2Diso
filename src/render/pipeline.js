@@ -47,7 +47,7 @@ export class Pipeline {
     this.finalMat = new THREE.ShaderMaterial({
       vertexShader: VS,
       uniforms: {
-        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture }, tMask: { value: this.rtMask.texture }, tMaskDepth: { value: this.rtMask.depthTexture }, uOutline: { value: new THREE.Color(0x05060c) }, uContrast: { value: 1.12 },
+        tColor: { value: this.rtMain.texture }, tNormal: { value: this.rtNormal.texture }, tDepth: { value: this.rtNormal.depthTexture }, tMask: { value: this.rtMask.texture }, tMaskDepth: { value: this.rtMask.depthTexture }, uOutline: { value: new THREE.Color(0x05060c) }, uHeroOutline: { value: new THREE.Color(0x05060c) }, uContrast: { value: 1.12 },
         tBloom1: { value: this.bloomB.texture }, tBloom2: { value: this.bloomD.texture },
         uRes: { value: new THREE.Vector2(this.W, this.H) }, uView: { value: new THREE.Vector2(LOGICAL_W, LOGICAL_H) },
         uOffset: { value: new THREE.Vector2() }, uDepthRange: { value: 100 }, uTime: { value: 0 },
@@ -59,7 +59,7 @@ export class Pipeline {
         uMist: { value: new THREE.Color(0x0e2a3a) }, uMistAmt: { value: 0.0 },
       },
       fragmentShader: `
-      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2, tMask, tMaskDepth; uniform vec3 uOutline; uniform float uContrast;
+      uniform sampler2D tColor, tNormal, tDepth, tBloom1, tBloom2, tMask, tMaskDepth; uniform vec3 uOutline, uHeroOutline; uniform float uContrast;
       uniform vec2 uRes, uView, uOffset; uniform float uDepthRange, uTime, uBloom, uExposure, uVoidDepth, uFlash, uVignette, uHurt, uSat, uDither, uChroma;
       uniform vec3 uVoid, uFlashColor, uGradeShadow, uGradeHigh, uCamPos, uRight, uUp, uFwd, uMist; uniform vec2 uHalf; uniform float uNear, uMistAmt;
       varying vec2 vUv;
@@ -111,7 +111,8 @@ export class Pipeline {
           float n4 = max(texture2D(tMask, uv - vec2(0.,px.y)).r, texture2D(tMask, uv - vec2(0.,px.y)).g);
           if (max(max(n1,n2),max(n3,n4)) > 0.1) {
             float nd = min(min(texture2D(tMaskDepth, uv + vec2(px.x,0.)).r, texture2D(tMaskDepth, uv - vec2(px.x,0.)).r), min(texture2D(tMaskDepth, uv + vec2(0.,px.y)).r, texture2D(tMaskDepth, uv - vec2(0.,px.y)).r));
-            if (nd <= d + thr * 3.) col = mix(col, uOutline, 0.88);
+            float nR = max(max(texture2D(tMask, uv + vec2(px.x,0.)).r, texture2D(tMask, uv - vec2(px.x,0.)).r), max(texture2D(tMask, uv + vec2(0.,px.y)).r, texture2D(tMask, uv - vec2(0.,px.y)).r));
+            if (nd <= d + thr * 3.) col = mix(col, nR > 0.5 ? uHeroOutline : uOutline, 0.88);
           }
         }
         // --- void fog: anything far below the play surface fades into the abyss ---
@@ -188,7 +189,7 @@ export class Pipeline {
     bu.tSrc.value = this.bloomC.texture; bu.uDir.value.set(0, 2 / this.bloomC.height); this.blit(this.blurMat, this.bloomD); // D = wide bloom
     // final
     const u = this.finalMat.uniforms;
-    u.uOffset.value.set(post.subpixel ? post.offX || 0 : 0, post.subpixel ? post.offY || 0 : 0); if (post.contrast) u.uContrast.value = post.contrast; u.uDepthRange.value = camera.far - camera.near; u.uTime.value = post.time || 0;
+    u.uOffset.value.set(post.subpixel ? post.offX || 0 : 0, post.subpixel ? post.offY || 0 : 0); if (post.contrast) u.uContrast.value = post.contrast; u.uHeroOutline.value.set(post.heroOutline || 0x05060c); u.uDepthRange.value = camera.far - camera.near; u.uTime.value = post.time || 0;
     u.uBloom.value = post.bloom ?? 0.9; u.uExposure.value = post.exposure ?? 1; u.uVoidDepth.value = post.voidDepth ?? 5;
     u.uCamPos.value.copy(camera.position); u.uNear.value = camera.near; u.uHalf.value.set(camera.right, camera.top);
     u.uRight.value.set(1, 0, 0).applyQuaternion(camera.quaternion); u.uUp.value.set(0, 1, 0).applyQuaternion(camera.quaternion); u.uFwd.value.set(0, 0, -1).applyQuaternion(camera.quaternion);

@@ -137,10 +137,14 @@ export class RookModel {
   }
   // state: { speed (0-1), moving, aimYaw, moveYaw, dashing, firing, charge, hurt, dead, dt, t }
   animate(s) {
-    const dt = s.dt; this.phase += dt * (4 + s.speed * 8) * (s.speed > 0.05 ? 1 : 0.0);
-    const ph = this.phase, sp = s.speed;
-    // root yaw follows aim; legs counter-rotate toward movement
+    // root yaw follows aim at 60 fps; limbs, cloak and swing advance in held 1/12 s keys (pixel-art cadence)
     this.root.rotation.y = s.aimYaw;
+    this.animAcc = (this.animAcc || 0) + s.dt; const swingOn = this.meleeSwing >= 0;
+    const key = this.animAcc >= 1 / 12 || s.dashing !== this.wasDash || swingOn !== this.wasSwing;
+    if (!key) { this.updateFlash(s); return; }
+    const dt = Math.min(0.2, this.animAcc); this.animAcc = 0; this.wasDash = s.dashing; this.wasSwing = swingOn;
+    this.phase += dt * (4 + s.speed * 8) * (s.speed > 0.05 ? 1 : 0.0);
+    const ph = this.phase, sp = s.speed;
     let legYaw = 0; if (sp > 0.1) { let d = s.moveYaw - s.aimYaw; d = Math.atan2(Math.sin(d), Math.cos(d)); if (Math.abs(d) > Math.PI / 2) d = d - Math.sign(d) * Math.PI; legYaw = THREE.MathUtils.clamp(d, -1, 1) * 0.6; }
     const backward = sp > 0.1 && Math.cos(s.moveYaw - s.aimYaw) < -0.2 ? -1 : 1;
     for (const L of this.legs) {
@@ -148,7 +152,7 @@ export class RookModel {
       const sw = Math.sin(ph + (L.s > 0 ? 0 : Math.PI)) * 0.75 * sp * backward;
       L.hip.rotation.x = -sw; L.knee.rotation.x = Math.max(0, Math.sin(ph + (L.s > 0 ? 0 : Math.PI) - 1.2)) * 0.9 * sp;
     }
-    const bob = Math.abs(Math.sin(ph)) * 0.035 * sp;
+    const bob = Math.abs(Math.sin(ph)) * 0.05 * sp; // ~1 native px footfall bob
     const breathe = Math.sin(s.t * 2.2) * 0.008;
     this.squash += ((s.dashing ? 1 : 0) - this.squash) * Math.min(1, dt * 20);
     this.body.position.y = bob + breathe - this.squash * 0.12;
@@ -162,25 +166,27 @@ export class RookModel {
     this.gunMount.position.z = 0.2 - this.recoil * 0.08; this.gunMount.rotation.x = -this.recoil * 0.3;
     this.gunMount.visible = true;
     if (this.meleeSwing >= 0) { // cleaver swing arc
-      const u = this.meleeSwing; const a = THREE.MathUtils.lerp(-1.6, 1.6, 1 - Math.pow(1 - u, 3)) * this.meleeSide;
+      const u = this.meleeSwing; const a = (u < 0.3 ? -2.1 : THREE.MathUtils.lerp(-0.9, 1.75, Math.min(1, (u - 0.3) / 0.7))) * this.meleeSide; // pull-back key, then snap through
       Ra.sh.rotation.set(-1.4, a, 0); this.cleaver.position.set(0.12 + Math.sin(a) * 0.35, 0.35, 0.1 + Math.cos(a) * 0.3); this.cleaver.rotation.set(Math.PI / 2, 0, -a);
-      this.torso.rotation.y += a * 0.25; this.gunMount.position.z = 0.05;
+      this.torso.rotation.y += a * 0.4; this.body.rotation.x += u < 0.3 ? -0.12 : 0.22; this.gunMount.position.z = 0.05; // torso twist + lunge lean
     } else { this.cleaver.position.set(-0.05, 0.25, -0.16); this.cleaver.rotation.set(0, 0, 0.7); }
     // cloak: spring chain reacting to velocity & dash
-    const drive = (s.dashing ? 1.25 : sp * 0.75) + Math.sin(s.t * 3) * 0.05;
+    const drive = (s.dashing ? 1.4 : sp * 1.0) + (Math.floor(s.t * 2) % 2) * 0.06;
     for (let i = 0; i < 3; i++) {
       const target = drive * (0.7 + i * 0.25) + (i > 0 ? Math.sin(s.t * 6 + i) * 0.08 * sp : 0);
       this.cloakVel[i] += ((target - this.cloakAng[i]) * 90 - this.cloakVel[i] * 12) * dt; this.cloakAng[i] += this.cloakVel[i] * dt;
-      this.cloak[i].rotation.x = this.cloakAng[i] * (i === 0 ? 0.8 : 0.45);
+      this.cloak[i].rotation.x = this.cloakAng[i] * (i === 0 ? 1.1 : 0.7);
     }
     if (this.antTip) { const bl = (Math.sin(s.t * 3) > 0.85 ? 3.5 : 1.4); this.antTip.material.color.setRGB(0.36 * bl, 0.9 * bl, 1 * bl); }
     // core pulse + flash
     const pulse = 2.6 + Math.sin(s.t * 5) * 0.6 + (s.charge || 0) * 3;
     this.coreMat.color.setRGB(1 * pulse, 0.45 * pulse, 0.12 * pulse);
     if (this.gunCore) { const k = 2.6 + (s.charge || 0) * 4 + (s.heat || 0) * 2; const base = this.gunCore.userData.base || (this.gunCore.userData.base = this.gunCore.color.clone().multiplyScalar(1 / 3)); this.gunCore.color.copy(base).multiplyScalar(k); if (s.overheated) this.gunCore.color.setRGB(3, 0.6, 0.2); }
-    this.flash = Math.max(0, this.flash - dt * 8);
-    const f = this.flash, inv = s.invuln && !s.dashing ? (Math.sin(s.t * 40) > 0 ? 0.25 : 0) : 0;
-    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.55 + inv, b[1] + f * 0.12 + inv, b[2] + f * 0.14 + inv); /* hurt flash: red-hot tint, never a white silhouette */ }
+    this.updateFlash(s);
+  }
+  updateFlash(s) { // hurt flash lasts <=2 frames (33 ms); i-frames are shown by a red outline blink in the pipeline, never a body tint
+    this.flash = Math.max(0, this.flash - s.dt * 30); const f = this.flash;
+    for (const mm of this.allMats) if (mm.emissive) { const b = mm.userData.baseEm || [0, 0, 0]; mm.emissive.setRGB(b[0] + f * 0.55, b[1] + f * 0.12, b[2] + f * 0.14); }
   }
   // world position of the muzzle
   muzzleWorld(out = new THREE.Vector3()) { this.root.updateMatrixWorld(true); return out.copy(this.muzzle).applyMatrix4(this.gun.matrixWorld); }

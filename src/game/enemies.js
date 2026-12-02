@@ -278,38 +278,44 @@ export class Enemy {
   sync(dt) {
     const r = this.root; r.position.set(this.pos.x, this.hover + (this.def.flying ? Math.sin(this.t * 3) * 0.1 : 0), this.pos.z);
     this.yawJit ??= (Math.random() - 0.5) * 0.8; r.rotation.y = Math.PI / 2 - this.facing + (this.state === 'windup' || this.state === 'attack' || this.boss ? 0 : this.yawJit);
-    // authored-feeling pose layer: anticipation (crouch + lean back + tremble), strike (stretch + lunge lean),
-    // recovery (sag, then spring settle), stagger (recoil wobble). Driven by state + stateT, critically damped.
-    const st = this.state, T = this.stateT; let tLean = 0, tStretch = 0, tremble = 0;
-    if (st === 'windup' || st === 'windup2') { const k = Math.min(1, T / 0.35); tLean = -0.38 * k; tStretch = -0.22 * k; tremble = 0.035 * k; }
-    else if (st === 'attack') { const k = Math.max(0, 1 - T / 0.25); tLean = 0.42 * k + 0.1; tStretch = 0.3 * k; }
-    else if (st === 'recover') { tLean = 0.16 * Math.max(0, 1 - T / 0.5); tStretch = -0.08; }
-    else if (st === 'stagger') { tLean = -0.3 * Math.sin(T * 18) * Math.exp(-T * 4); tStretch = -0.12 * Math.exp(-T * 6); }
-    if (this.boss) { tLean *= 0.35; tStretch *= 0.4; tremble *= 0.6; }
-    this.poseV ??= 0; this.pose ??= 0; this.poseV += ((tLean - this.pose) * 260 - this.poseV * 22) * dt; this.pose += this.poseV * dt; // spring (slight overshoot)
-    this.strV ??= 0; this.str ??= 0; this.strV += ((tStretch - this.str) * 300 - this.strV * 24) * dt; this.str += this.strV * dt;
-    const PB = this.parts.body; if (PB) { PB.rotation.x = this.pose; PB.position.x = tremble ? (Math.random() - 0.5) * tremble : 0; }
-    const sq = this.squash - this.str * 0.6; const fwd = 1 + this.str * 0.9; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, (1 + sq * 0.3) * fwd).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
+    // ANIMATE ON TWELVES: pose + limb keys advance in held 1/12 s steps (pixel-art cadence); position/facing stay 60 fps.
+    this.animAcc = (this.animAcc || 0) + dt; const step = this.animAcc >= 1 / 12 || this.state !== this.lastAnimState;
+    const adt = step ? Math.min(0.2, this.animAcc) : 0; if (step) { this.animAcc = 0; this.lastAnimState = this.state; }
+    const st = this.state, T = this.stateT, P = this.parts;
+    const wind = st === 'windup' || st === 'windup2' ? 1 : 0;
+    if (step) {
+      this.keyT = (this.keyT || 0) + adt; const t = this.keyT;
+      let tLean = 0, tStretch = 0, tDrop = 0; this.trem = 0;
+      if (wind) { tLean = -0.4; tStretch = -0.24; tDrop = -0.064; this.trem = ((Math.floor(t * 15) % 2) * 2 - 1) * 0.032; } // COIL: drop 2px, lean back, 1px alternating tremble
+      else if (st === 'attack') { tLean = T < 0.07 ? 0.5 : 0.28; tStretch = T < 0.07 ? 0.34 : 0.2; } // STRIKE: snap to full stretch
+      else if (st === 'recover') { tLean = 0.12; tStretch = -0.1; tDrop = -0.032; } // RECOVER: held sag
+      else if (st === 'stagger') { tLean = (Math.floor(T * 12) % 2 ? -0.3 : 0.15) * Math.max(0, 1 - T / 0.45); tStretch = -0.1; }
+      else tDrop = (Math.floor(t / 0.6) % 2) * 0.032; // IDLE: stepped 2-pose bob (1 native px, 1.2 s cycle)
+      if (this.boss) { tLean *= 0.35; tStretch *= 0.4; this.trem *= 0.6; }
+      this.pose = tLean; this.str = tStretch; this.drop = tDrop;
+      // per-type limb keys (held between steps)
+      const moving = Math.hypot(this.vel.x, this.vel.z) > 0.6, beat = Math.floor(t / 0.6) % 2;
+      if (P.legs && this.type === 'scrapper') P.legs.forEach((L, i) => { L.L.rotation.x = moving ? Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 : wind ? (L.f < 0 ? 0.35 * L.s : 0) : (Math.floor(t / 0.3) % P.legs.length === i ? 0.25 : 0); L.L.rotation.z = wind && L.f < 0 ? 0.25 * L.s : 0; });
+      if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (wind ? -0.95 : st === 'attack' ? 0.65 : beat ? 0.12 : 0.02) * (i ? 1 : -1); A.rotation.x = wind ? -0.35 : 0; });
+      if (P.ring) P.ring.rotation.z += adt * 4;
+      if (P.arms) P.arms.forEach((A, i) => { A.rotation.x = wind ? -2.6 * Math.min(1, Math.ceil(T * 6) / 3) : st === 'attack' ? 0.45 : st === 'recover' ? 0.25 : ((beat + i) % 2) * 0.08; });
+      if (this.coreMat) { const c = (2.2 * (beat ? 1.15 : 0.85) + wind * 3) * (this.boss ? 0.6 : 1); this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
+      if (P.shards) P.shards.forEach((sh2, i) => { const a = t * 6 + i * Math.PI / 2; sh2.position.set(Math.cos(a) * 0.32, Math.sin(a * 0.7) * 0.15, Math.sin(a) * 0.32); sh2.rotation.set(a, a, 0); });
+      if (P.blades && this.type === 'lurker') P.blades.forEach((A, i) => { A.rotation.x = wind ? -1.2 : st === 'attack' ? 0.8 : -0.2 + beat * 0.06; A.rotation.y = (i ? 1 : -1) * 0.2; });
+      if (P.sword) P.sword.rotation.x = wind ? -2.2 : st === 'attack' ? 0.6 : -0.3 + beat * 0.05;
+      if (P.barrel) P.barrel.rotation.x = wind ? -0.2 : -0.5;
+      if (P.head && this.type === 'scrapper') P.head.position.y = 0.06 + (wind ? -0.03 : 0);
+    }
+    const PB = P.body; if (PB) { PB.userData.baseY ??= PB.position.y; PB.rotation.x = this.pose || 0; PB.position.x = this.trem || 0; PB.position.y = PB.userData.baseY + (this.drop || 0); }
+    const sq = this.squash - (this.str || 0) * 0.6; const fwd = 1 + (this.str || 0) * 0.9; if (this.state !== 'spawn') r.scale.set(1 + sq * 0.3, 1 - sq * 0.35, (1 + sq * 0.3) * fwd).multiplyScalar((this.elite ? 1.15 : 1) * (this.boss ? 1.4 : 1.22));
     this.shadow.position.set(this.pos.x, 0.016, this.pos.z); this.shadow.scale.setScalar(this.def.flying ? 0.7 : 1);
     if (this.eliteRing) { this.eliteRing.position.set(this.pos.x, 0.03, this.pos.z); this.eliteRing.rotation.z += dt; }
-    // windup glow ramps eye intensity (readable tell), hit flash = white emissive
-    const wind = this.state === 'windup' || this.state === 'windup2' ? Math.min(1, this.stateT * 2) : 0;
-    const k = 3 + wind * 5 + Math.sin(this.t * 6) * 0.4; const base = this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.29, 1] : [1, 0.29, 0.16];
+    // eye tell: confined to the eye, below the bloom threshold; windup = hard 2-state strobe (readable without a glow blob)
+    const k = wind ? (Math.floor(this.t * 10) % 2 ? 1.15 : 0.55) : 0.85; const base = this.type === 'lurker' || this.type === 'siren' ? [0.8, 0.29, 1] : [1, 0.29, 0.16];
     this.eyeMat.color.setRGB(base[0] * k, base[1] * k, base[2] * k);
     const f = this.flash, sh = this.status.shock ? 0.6 : 0, bu = this.status.burn ? 0.25 : 0;
     const fk = this.boss ? 0.22 : 0.3; for (const mm of this.mats) mm.emissive.setRGB(f * fk + bu * 0.5 + sh * 0.2, f * fk + bu * 0.15 + sh * 0.3, f * fk * 0.95 + sh * 0.5);
-    // per-type secondary animation
-    const P = this.parts, t = this.t;
-    if (P.legs && this.type === 'scrapper') for (const L of P.legs) L.L.rotation.x = Math.sin(t * 16 + L.s * L.f * 1.5) * 0.5 * Math.min(1, Math.hypot(this.vel.x, this.vel.z) / 3);
-    if (P.blades && this.type === 'scrapper') P.blades.forEach((A, i) => { A.rotation.y = (this.state === 'windup' ? -0.9 : this.state === 'attack' ? 0.6 : 0.2 * Math.sin(t * 4)) * (i ? 1 : -1); });
-    if (P.ring) P.ring.rotation.z += dt * 4;
-    if (P.arms) P.arms.forEach((A) => { A.rotation.x = this.state === 'windup' ? -2.6 * Math.min(1, this.stateT * 2) : this.state === 'attack' ? 0.4 : Math.sin(t * 2) * 0.1; });
-    if (this.coreMat) { const c = (2.5 + Math.sin(t * 8) * 0.8 + wind * 4) * (this.boss ? 0.6 : 1); this.coreMat.color.setRGB(c, c * 0.35, c * 0.1); }
-    if (P.shards) P.shards.forEach((s, i) => { const a = t * 6 + i * Math.PI / 2; s.position.set(Math.cos(a) * 0.32, Math.sin(a * 0.7) * 0.15, Math.sin(a) * 0.32); s.rotation.set(a, a, 0); });
-    if (P.blades && this.type === 'lurker') P.blades.forEach((A, i) => { A.rotation.x = this.state === 'windup' ? -1.2 : this.state === 'attack' ? 0.8 : -0.2; A.rotation.y = (i ? 1 : -1) * 0.2; });
-    if (P.sword) P.sword.rotation.x = this.state === 'windup' ? -2.2 : this.state === 'attack' ? 0.6 : -0.3;
-    if (P.barrel) P.barrel.rotation.x = this.state === 'windup' ? -0.2 : -0.5;
-    if (this.type === 'wisp' || this.type === 'drone') this.g.lights.push(this.pos.x, this.hover + 0.4, this.pos.z, this.type === 'wisp' ? 0xffa040 : 0xffb050, 0.5, 2.2); // hostile lights stay amber (crimson is Rook's)
+    if (this.type === 'wisp' || this.type === 'drone') this.g.lights.push(this.pos.x, this.hover + 0.4, this.pos.z, this.type === 'wisp' ? 0xffa040 : 0xffb050, 0.5, 2.2); /* hostile lights stay amber (crimson is Rook's) */
   }
   die(silent = false) {
     if (this.dead) return; this.dead = true; const g = this.g;

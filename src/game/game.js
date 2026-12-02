@@ -241,12 +241,15 @@ export class Game {
   }
   screenToWorldAngle(sx, sy) { const w = this.screenToWorld(sx, sy); return Math.atan2(w.z, w.x); }
   mouseGround() { const m = this.input.mouse; const rect = this.pipe.canvas.getBoundingClientRect(); const lx = (m.x - rect.left) / rect.width * LOGICAL_W, ly = (m.y - rect.top) / rect.height * LOGICAL_H; this.mouseLogical = { x: lx, y: ly }; return this.iso.toGround(lx, ly, 0.75); }
-  spawnSlash(x, z, ang, side, big) {
-    const r0 = big ? 0.5 : 0.6, r1 = big ? 2.0 : 1.75; const geo = new THREE.RingGeometry(r0, r1, 18, 1, -1.1, 2.2); geo.rotateX(-Math.PI / 2);
-    const mat = glow(big ? 0xffb060 : 0xff8a3a, 2.4, { transparent: true, opacity: 0.85, additive: true, side: THREE.DoubleSide }); const m = new THREE.Mesh(geo, mat); m.position.set(x, 0.65, z); m.rotation.y = -ang; m.scale.z = side; m.layers.set(1); this.scene.add(m);
-    this.slashes.push({ mesh: m, t: 0, life: 0.16, follow: this.player });
+  spawnSlash(x, z, ang, side, big) { // cleaver arc: the same tapered 3-tone pixel crescent as the crit, large, bowing along the swing
+    this.ensureSmearTex();
+    const m = new THREE.Mesh(this.smearGeo, new THREE.MeshBasicMaterial({ map: this.smearTex, transparent: true, alphaTest: 0.05, depthTest: false, depthWrite: false }));
+    const p0 = this.iso.toScreen(new THREE.Vector3(x, 0.7, z)), p1 = this.iso.toScreen(new THREE.Vector3(x + Math.cos(ang), 0.7, z + Math.sin(ang)));
+    m.quaternion.copy(this.iso.cam.quaternion); m.rotateZ(-Math.atan2(p1.y - p0.y, p1.x - p0.x)); const sc = big ? 2.4 : 2.0; m.scale.set(sc, sc * side, 1);
+    m.layers.set(1); m.renderOrder = 24; this.scene.add(m); this.slashes.push({ mesh: m, t: 0, life: 0.15, follow: this.player, ang, crescent: true });
   }
-  hitSmear(x, y, z, ang, s, crit) { // signature impact: tapered 3-tone crescent anchored on the hull + 1-frame contact star + spark streaks
+
+  ensureSmearTex() {
     if (!this.smearTex) {
       const mk = (draw) => { const c = document.createElement('canvas'); c.width = c.height = 32; const q = c.getContext('2d'); draw(q); const t = new THREE.CanvasTexture(c); t.magFilter = t.minFilter = THREE.NearestFilter; t.generateMipmaps = false; t.colorSpace = THREE.SRGBColorSpace; return t; };
       this.smearTex = mk((q) => { // crescent: thickness tapers to 1px at both tips; amber rim -> pale yellow -> white core
@@ -255,7 +258,9 @@ export class Game {
       this.starTex = mk((q) => { q.fillStyle = '#ffffff'; q.fillRect(14, 15, 5, 3); q.fillRect(15, 13, 3, 7); q.fillStyle = '#fff0b0'; q.fillRect(16, 11, 1, 11); q.fillRect(12, 16, 9, 1); });
       this.smearGeo = new THREE.PlaneGeometry(1, 1);
     }
-    s = Math.min(s, 1);
+  }
+  hitSmear(x, y, z, ang, s, crit) { // signature impact: tapered 3-tone crescent anchored on the hull + 1-frame contact star + spark streaks
+    this.ensureSmearTex(); s = Math.min(s, 1);
     const p0 = this.iso.toScreen(new THREE.Vector3(x, y, z)), p1 = this.iso.toScreen(new THREE.Vector3(x - Math.cos(ang), y, z - Math.sin(ang)));
     const sa = Math.atan2(p1.y - p0.y, p1.x - p0.x); // screen direction from contact point toward the attacker
     const add = (tex, size, life, rot) => { const m = new THREE.Mesh(this.smearGeo, new THREE.MeshBasicMaterial({ map: tex, transparent: true, alphaTest: 0.05, depthTest: false, depthWrite: false }));
@@ -352,7 +357,7 @@ export class Game {
     if (this.run?.mods.emberStep && pl.dashing && Math.random() < 0.5) this.fires.push({ x: pl.pos.x, z: pl.pos.z, life: 2, t: 0, tick: 0, friendly: true });
     if (this.run?.mods.relayDash && pl.dashing && !pl.relayUsed && this.time > (pl.relayCd || 0)) for (const e of this.enemies) if (!e.dead && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < e.radius + 0.5) { pl.relayUsed = true; pl.relayCd = this.time + 0.7; pl.dashCharges = Math.min(TUNING.dashCharges, pl.dashCharges + 1); this.popText(pl.pos.x, pl.pos.z, 'RELAY', '#5ce6ff'); break; }
     if (this.run?.mods.staticDash && pl.dashing) for (const e of this.enemies) if (!e.dead && !e.status.shock && Math.hypot(e.pos.x - pl.pos.x, e.pos.z - pl.pos.z) < 1.4) e.applyStatus('shock');
-    for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x, 0.65, s.follow.pos.z); s.mesh.material.opacity = 0.9 * (1 - u); s.mesh.scale.x = s.mesh.scale.y = 0.85 + u * 0.3; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.geometry.dispose(); this.slashes.splice(i, 1); } }
+    for (let i = this.slashes.length - 1; i >= 0; i--) { const s = this.slashes[i]; s.t += dt; const u = s.t / s.life; s.mesh.position.set(s.follow.pos.x + Math.cos(s.ang) * 0.9, 0.7, s.follow.pos.z + Math.sin(s.ang) * 0.9); s.mesh.material.opacity = 1 - u * u; if (u >= 1) { this.scene.remove(s.mesh); s.mesh.material.dispose(); this.slashes.splice(i, 1); } }
     if (this.smears) for (let i = this.smears.length - 1; i >= 0; i--) { const s = this.smears[i]; s.t += dt; const u = s.t / (s.life || 0.12); s.m.material.opacity = 1 - u * u; s.m.scale.setScalar(s.s * (0.85 + u * 0.35)); if (u >= 1) { this.scene.remove(s.m); s.m.material.dispose(); this.smears.splice(i, 1); } }
     for (let i = this.beams.length - 1; i >= 0; i--) { const b = this.beams[i]; b.t += dt; b.mesh.material.opacity = 1 - b.t / b.life; b.mesh.scale.y = b.mesh.scale.z = 1 + (1 - b.t / b.life) * 1.5; if (b.t >= b.life) { this.scene.remove(b.mesh); b.mesh.material.dispose(); this.beams.splice(i, 1); } }
     // barrels can be shot
@@ -410,6 +415,6 @@ export class Game {
   render() {
     const p = this.post || { clear: 0x020309 }; const pl = this.player;
     const lowHp = pl && this.mode !== 'title' && pl.hp < pl.maxHp * 0.3 ? (0.25 + Math.sin(this.realTime * 6) * 0.15) : 0;
-    this.pipe.render(this.scene, this.iso.cam, { ...p, subpixel: this.iso.subpixel, offX: this.iso.offX, offY: this.iso.offY, time: this.time, flash: this.flashA, flashColor: this.flashCol, hurt: Math.max(this.hurtPulse * 0.8, lowHp), chroma: this.hurtPulse > 0.5 ? 1 : 0 });
+    this.pipe.render(this.scene, this.iso.cam, { ...p, subpixel: this.iso.subpixel, offX: this.iso.offX, offY: this.iso.offY, time: this.time, flash: this.flashA, flashColor: this.flashCol, hurt: Math.max(this.hurtPulse * 0.8, lowHp), chroma: 0, heroOutline: pl && pl.invuln > 0 && !pl.dashing && !pl.dead && Math.floor(this.realTime * 12) % 2 ? 0xd8202e : 0x05060c });
   }
 }
