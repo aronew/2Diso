@@ -35,7 +35,7 @@ export class GameUI {
     for (const t of this.toasts) t.t += dt; this.toasts = this.toasts.filter((t) => t.t < 4);
     if (this.fadeTarget === 1) { this.fade = Math.min(1, this.fade + dt * 2.5); if (this.fade >= 1) { const cb = this.fadeCb; this.fadeCb = null; this.fadeTarget = 0; cb && cb(); } } else this.fade = Math.max(0, this.fade - dt * 1.8);
     if (this.dropIn > 0) this.dropIn -= dt; if (this.bossName) this.bossT += dt;
-    if (g.mode === 'title' && !this.menu) this.titleMenu();
+    if (g.mode === 'title' && !this.menu && !this.fadeCb) this.titleMenu(); /* not while fading out of the title: it re-opened over the new scene */
     // pause
     if (!this.menu && g.mode !== 'title' && inp.wasPressed('pause')) { this.pauseMenu(); return; }
     if (!this.menu && (g.mode === 'run') && inp.wasPressed('map')) this.minimapOpen = !this.minimapOpen;

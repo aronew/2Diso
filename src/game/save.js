@@ -24,10 +24,12 @@ export function migrate(s) {
   const d = defaultSave(); for (const k of Object.keys(d)) if (s[k] === undefined) s[k] = d[k];
   return s;
 }
-export function load(storage = globalThis.localStorage) {
+/* reading localStorage can itself throw (sandboxed frames, blocked site data): never let that break boot */
+const ls = () => { try { return globalThis.localStorage; } catch (e) { return null; } };
+export function load(storage = ls()) {
   try { const raw = storage && storage.getItem(SAVE_KEY); if (!raw) return defaultSave(); return migrate(JSON.parse(raw)); } catch (e) { console.warn('save load failed', e); return defaultSave(); }
 }
-export function save(data, storage = globalThis.localStorage) { try { storage && storage.setItem(SAVE_KEY, JSON.stringify(data)); return true; } catch (e) { return false; } }
+export function save(data, storage = ls()) { try { storage && storage.setItem(SAVE_KEY, JSON.stringify(data)); return true; } catch (e) { return false; } }
 // economy helpers
 export const UPGRADE_COST = { weapon: (lvl) => 40 + lvl * 45, armor: (t) => [0, 120, 260, 480][t + 1] ?? Infinity, reactor: (t) => [60, 150, 300, 500][t] ?? Infinity, flask: (n) => [0, 90, 220, 400][n] ?? Infinity };
 export const MAX_WEAPON_LEVEL = 5;
